@@ -41,9 +41,10 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:Fr
   <p id="loadtxt">Waking up the cats...</p>
   <p id="locktxt" style="font-weight:700"></p>
   <button id="play" disabled>Loading...</button>
+  <label style="font:600 18px Fredoka,sans-serif;color:#3a1d55;display:flex;gap:8px;align-items:center"><input type="checkbox" id="scaryChk" style="width:22px;height:22px"> Scary stuff (Spooky Land with jump scares)</label>
   <button id="reset" class="alt">Start over</button>
 </div>
-<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce, left/right to turn. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it. Pounce up onto Cat Highway shelves, cat trees and the treehouse. The portal in the Box Room goes to the jungle.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
+<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce, left/right to turn. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it. Pounce up onto Cat Highway shelves, cat trees and the treehouse. The portal in the Box Room goes to the jungle. The green gate goes to Spooky Land: left paw is a sword, right trigger is a laser, B switches to a water squirter.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
 <canvas id="hudDesk" width="512" height="200"></canvas>
 <div id="ytbox" style="position:fixed;right:12px;top:12px;width:240px;height:200px;z-index:3;border-radius:12px;overflow:hidden;background:#000;display:none"><div id="yt"></div></div>
 
@@ -1329,6 +1330,7 @@ function hitTest(rc) {
 }
 function visibleUp(o) { while (o) { if (!o.visible) return false; o = o.parent; } return true; }
 function interact(rc) {
+  if (world === 'spooky' && !menu.visible) fireBlaster(rc);
   const h = hitTest(rc); if (!h) return;
   if (h.object === menu) { menu.userData.uiHit(h.uv); return; }
   if (mode === 'build' && selected?.wall) { if (houseWalls.includes(h.object)) buildShelf(h); else { sfx.nope(); say('Point at a wall inside the Cat House to add a shelf!'); } return; }
@@ -1608,12 +1610,15 @@ const portalOut = makePortal('Back to Cat Town'); portalOut.position.set(0, 1.2,
 let world = 'town', portalCool = 0;
 const keepShown = new Set([jungle, rig, menu, tpMarker, ghost, myWings, ...ctrls.map(s => s.dot)]);
 const townThings = scene.children.filter(o => !keepShown.has(o) && !o.isLight);
-function goTo(w) {
-  world = w; portalCool = 2; const inJ = w === 'jungle';
-  jungle.visible = inJ; townThings.forEach(o => { if (o.userData.keepVis === undefined) o.userData.keepVis = o.visible; o.visible = inJ ? false : o.userData.keepVis; });
+function goTo(w, from) {
+  const was = world; world = w; portalCool = 2; const inJ = w === 'jungle', inS = w === 'spooky', away = inJ || inS;
+  jungle.visible = inJ; spooky.visible = inS; townThings.forEach(o => { if (o.userData.keepVis === undefined) o.userData.keepVis = o.visible; o.visible = away ? false : o.userData.keepVis; });
+  setNight(inS);
   if (inJ) { qAdd('jungle'); teleportTo(new THREE.Vector3(JX, 0, JZ + 6.5)); chestOpen = false; lid.rotation.x = 0; lid.position.set(0, 0.64, 0); jungleCoins(); toast('Welcome to the Jungle!', 'Find the treasure chest and the parrots'); }
+  else if (inS) { enterSpooky(); }
+  else if (was === 'spooky') { teleportTo(new THREE.Vector3(GATE.x + 2.5, 0, GATE.z - 2.5)); leaveSpooky(); toast('Back in Cat Town!', 'You were SO brave!'); }
   else { teleportTo(new THREE.Vector3(26.3, 0, -1.4)); toast('Back in Cat Town!', ''); }
-  sfx.levelup(); snapFace(inJ ? 0 : Math.PI / 2);
+  sfx.levelup(); snapFace(inJ || inS ? 0 : Math.PI / 2);
   S.kittens && kittens.forEach(k => { if (k.d.follow) { camera.getWorldPosition(camWorld); k.c.obj.position.set(camWorld.x + 0.8, 0, camWorld.z + 0.4); } });
 }
 function snapFace(a) { if (!renderer.xr.isPresenting) yaw = a; }
@@ -1761,6 +1766,17 @@ function buildExpansion(id, fresh) {
     [0.8, 2.2, 3.6, 5.0].forEach((a, i) => { const w = at(new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshStandardMaterial({ color: 0xbfe6ff, emissive: 0xffe9a8, emissiveIntensity: 0.4, side: THREE.DoubleSide })), tx + Math.sin(a) * (r + 0.01), 3.3, tz + Math.cos(a) * (r + 0.01)); w.rotation.y = a; g.add(w); });
     const sg = bubble("Alice's Tower", 1.3); sg.position.set(tx + Math.sin(gapC) * (r + 0.2), 3.2, tz + Math.cos(gapC) * (r + 0.2)); g.add(sg); (g.userData.face = g.userData.face || []).push(sg);
   }
+  if (id === 'puppypark') {
+    const px = -24, pz = -2; g.add(at(new THREE.Mesh(new THREE.CircleGeometry(5, 40), surface('leafy_grass', [5, 5], { color: 0x9fe07a })), px, 0.02, pz)).children; g.children[g.children.length - 1].rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 36; i++) { const a = i / 36 * Math.PI * 2; if (Math.abs(a - Math.PI * 0.1) < 0.2) continue; g.add(at(box(0.08, 0.6, 0.08, M(0xffffff, 0.6)), px + Math.cos(a) * 5, 0.3, pz + Math.sin(a) * 5)); }
+    const dh = new THREE.Group(); dh.position.set(px - 2.5, 0, pz - 2.5); dh.rotation.y = 0.8; g.add(dh); dh.add(at(box(1.2, 0.9, 1.2, M(0xd94f4f, 0.7)), 0, 0.45, 0)); { const rf = at(new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.6, 4), M(0x5a3a22, 0.8)), 0, 1.2, 0); rf.rotation.y = Math.PI / 4; dh.add(rf); } dh.add(at(new THREE.Mesh(new THREE.CircleGeometry(0.3, 16), M(0x111111, 0.9)), 0, 0.35, 0.61));
+    const ball = at(sph(0.15, M(0x7ad3ff, 0.4)), px + 1, 0.15, pz + 1); g.add(ball); g.add(at(cyl(0.08, 0.08, 0.6, M(0xf2e0c0, 0.7), 8), px + 2, 0.05, pz - 1.5)).children; g.children[g.children.length - 1].rotation.z = Math.PI / 2;
+    const sg = bubble('Puppy Park', 1.0); sg.position.set(px + 4.6, 1.3, pz + 1.2); g.add(sg); (g.userData.face = g.userData.face || []).push(sg);
+    const pups = []; for (let i = 0; i < 5; i++) { const p = makePuppy(true); p.g.position.set(px + (Math.random() - 0.5) * 6, 0.02, pz + (Math.random() - 0.5) * 6); g.add(p.g); p.tx = p.g.position.x; p.tz = p.g.position.z; pups.push(p); pickable(p.hit, () => { SND.woof(); p.hop = 0.6; say(['Woof! Thanks for saving me, Alice!', 'Wanna play fetch?', 'I love you, kitty!'][i % 3]); }); }
+    let last = 0; g.userData.tick = t => { const dt = Math.min(0.1, t - last); last = t; pups.forEach(p => { p.t += dt; const dx = p.tx - p.g.position.x, dz = p.tz - p.g.position.z, d = Math.hypot(dx, dz);
+      if (d < 0.1) { const a = Math.random() * 6, r = Math.random() * 4; p.tx = px + Math.cos(a) * r; p.tz = pz + Math.sin(a) * r; } else { p.g.position.x += dx / d * 0.6 * dt; p.g.position.z += dz / d * 0.6 * dt; p.g.rotation.y = Math.atan2(dx, dz); }
+      p.g.position.y = Math.abs(Math.sin(p.t * 8)) * 0.05 + ((p.hop = (p.hop || 0) - dt) > 0 ? Math.sin(p.hop / 0.6 * Math.PI) * 0.4 : 0); p.tail.rotation.y = Math.sin(p.t * 20) * 0.7; p.legs.forEach((L, k) => L.rotation.x = Math.sin(p.t * 10 + k * Math.PI) * 0.5); }); ball.position.x = px + 1 + Math.sin(t * 0.7) * 1.5; ball.position.z = pz + 1 + Math.cos(t * 0.5) * 1.5; };
+  }
   if (id === 'spa') {
     const sx = 16, sz = 14;
     g.add(at(box(9, 0.06, 6, surface('marble_01', [3, 2], { roughness: 0.3 })), sx, 0.03, sz));
@@ -1781,9 +1797,211 @@ function expansionTick(dt, t) {
 }
 S.exp.forEach(id => buildExpansion(id, false));
 
+// ---------- Spooky Land: haunted house, jump scares, zombie puppies, sword and laser ----------
+if (S.scary == null) S.scary = true; if (!S.blaster) S.blaster = 'laser';
+const SX = 250, SZ = 0, SR = 24;
+const spooky = new THREE.Group(); spooky.position.set(SX, 0, SZ); spooky.visible = false; scene.add(spooky);
+const GATE = new THREE.Vector3(-18, 0, 20);
+// spooky sounds, all made on the fly
+const SND = {
+  noise(dur, vol, f0, f1, type = 'lowpass') { if (!AC) return; const t = AC.currentTime, n = AC.createBufferSource(), b = AC.createBuffer(1, AC.sampleRate * dur, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = b; const f = AC.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); const g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); n.connect(f); f.connect(g); g.connect(AC.destination); n.start(t); },
+  boo() { if (!AC) return; const t = AC.currentTime; SND.noise(0.5, 0.9, 3000, 200); [330, 250, 180].forEach((f, i) => tone(f, t + i * 0.06, 0.7, 'sawtooth', 0.22)); sfx.meow(2.2); },
+  rattle() { if (!AC) return; for (let i = 0; i < 9; i++) setTimeout(() => SND.noise(0.05, 0.5, 4000, 1500, 'bandpass'), i * 70); },
+  screech() { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(1800, t); o.frequency.exponentialRampToValueAtTime(3200, t + 0.25); o.frequency.exponentialRampToValueAtTime(900, t + 0.6); g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.7); },
+  groan(p = 1) { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain(); o.type = 'triangle'; o.frequency.value = 140 * p; l.frequency.value = 5; lg.gain.value = 18; l.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.2); g.gain.exponentialRampToValueAtTime(0.001, t + 1.1); o.connect(g); g.connect(AC.destination); o.start(t); l.start(t); o.stop(t + 1.2); l.stop(t + 1.2); },
+  zap() { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.setValueAtTime(1600, t); o.frequency.exponentialRampToValueAtTime(200, t + 0.18); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.2); },
+  squirt() { SND.noise(0.25, 0.35, 900, 3000, 'bandpass'); },
+  bonk() { if (!AC) return; const t = AC.currentTime; tone(420, t, 0.12, 'sine', 0.3); tone(260, t + 0.06, 0.15, 'sine', 0.25); },
+  woof() { if (!AC) return; const t = AC.currentTime; [0, 0.22].forEach(d => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(380, t + d); o.frequency.exponentialRampToValueAtTime(180, t + d + 0.12); g.gain.setValueAtTime(0.18, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.15); o.connect(g); g.connect(AC.destination); o.start(t + d); o.stop(t + d + 0.16); }); },
+};
+let ambT = 0;
+function setNight(on) {
+  if (on) { scene.background = new THREE.Color(0x0d0a1f); scene.fog = new THREE.FogExp2(0x1a1430, 0.045); renderer.toneMappingExposure = 0.42; sun.intensity = 0.4; }
+  else { scene.background = A.sky; scene.fog = null; renderer.toneMappingExposure = 1.05; sun.intensity = 2.2; }
+}
+// the gate in town
+const gate = new THREE.Group(); gate.position.copy(GATE); gate.rotation.y = Math.PI * 0.75; scene.add(gate);
+[-1.2, 1.2].forEach(x => { gate.add(at(box(0.4, 3.0, 0.4, M(0x3a3340, 0.9)), x, 1.5, 0)); gate.add(at(sph(0.28, new THREE.MeshStandardMaterial({ color: 0xff8a1f, emissive: 0xff6a00, emissiveIntensity: 1.5 })), x, 3.25, 0)); });
+{ const arch = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.08, 8, 24, Math.PI), M(0x222026, 0.6, 0.6)); arch.position.y = 3.0; gate.add(arch); }
+for (let i = -4; i <= 4; i++) gate.add(at(box(0.05, 2.6, 0.05, M(0x222026, 0.6, 0.6)), i * 0.25, 1.3, 0));
+const gateSwirl = makePortal('Spooky Land: scary!'); gateSwirl.scale.setScalar(1.05); gateSwirl.position.set(0, 1.35, 0.1); gate.add(gateSwirl);
+gateSwirl.userData.disc.material.color = new THREE.Color(0x9dff7a);
+pickable(gateSwirl.userData.disc, () => tryGate());
+function tryGate() { if (!S.scary) { say('Spooky Land is closed. (A grown-up turned scary stuff off.)'); return; } goTo('spooky'); }
+
+// ---- Spooky Land itself ----
+{ const gr = new THREE.Mesh(new THREE.CircleGeometry(34, 48), surface('leafy_grass', [24, 24], { color: 0x3a4a3a })); gr.rotation.x = -Math.PI / 2; spooky.add(gr); teleportables.push(gr); }
+const moon = at(sph(6, new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false })), 0, 45, -110); spooky.add(moon);
+{ const ml = new THREE.DirectionalLight(0xb8c4ff, 1.2); ml.position.set(0, 45, -110); spooky.add(ml); spooky.add(new THREE.HemisphereLight(0x6a5aa8, 0x1a2a1a, 0.9)); }
+function deadTree(x, z, h) { const t = new THREE.Group(); t.position.set(x, 0, z); const bark = M(0x2a2228, 0.95); t.add(at(cyl(0.18, 0.4, h, bark, 7), 0, h / 2, 0));
+  for (let i = 0; i < 5; i++) { const br = at(cyl(0.04, 0.1, 1.8, bark, 5), 0, h * (0.55 + i * 0.08), 0); br.rotation.set(0.9 + Math.random() * 0.4, i * 1.3, 0); br.translateY(0.8); t.add(br); } spooky.add(t); }
+for (let i = 0; i < 30; i++) { const a = i / 30 * Math.PI * 2, r = 26 + Math.random() * 6; deadTree(Math.cos(a) * r, Math.sin(a) * r, 5 + Math.random() * 4); }
+for (let i = 0; i < 8; i++) deadTree(-18 + Math.random() * 36, -20 + Math.random() * 10, 4 + Math.random() * 2);
+const jackMat = new THREE.MeshStandardMaterial({ color: 0xff8a1f, emissive: 0xff5a00, emissiveIntensity: 0.9, roughness: 0.6 });
+function pumpkin(x, z, s = 1) { const p = new THREE.Group(); p.position.set(x, 0, z); const b = sph(0.3 * s, jackMat); b.scale.y = 0.8; b.position.y = 0.24 * s; p.add(b); p.add(at(cyl(0.03 * s, 0.04 * s, 0.12 * s, M(0x3a6a2a, 0.8), 6), 0, 0.5 * s, 0));
+  [-0.1, 0.1].forEach(dx => p.add(at(cone(0.05 * s, 0.07 * s, new THREE.MeshBasicMaterial({ color: 0xffe37a }), 3), dx * s, 0.3 * s, 0.27 * s))); p.add(at(box(0.2 * s, 0.04 * s, 0.02, new THREE.MeshBasicMaterial({ color: 0xffe37a })), 0, 0.17 * s, 0.28 * s));
+  const l = new THREE.PointLight(0xff8a2a, 1.2, 4); l.position.y = 0.4; p.add(l); spooky.add(p); return p; }
+[[-3, 8], [3, 8], [-6, 2], [6, 2], [-6, -3], [4, -11], [16, -1], [14, -12]].forEach(([x, z], i) => pumpkin(x, z, 0.9 + (i % 3) * 0.2));
+const sSign = bubble('Spooky Land', 1.6); sSign.position.set(0, 2.4, 6.5); spooky.add(sSign);
+const sPortal = makePortal('Back to Cat Town'); sPortal.position.set(0, 1.2, 13); sPortal.rotation.y = Math.PI; spooky.add(sPortal);
+pickable(sPortal.userData.disc, () => goTo('town'));
+// bats circling the moon side
+const bats = [];
+function makeBat() { const b = new THREE.Group(); const m = M(0x111014, 0.8); b.add(sph(0.08, m)); const wl = new THREE.Group(), wr = new THREE.Group(); wl.add(at(box(0.28, 0.01, 0.12, m), 0.14, 0, 0)); wr.add(at(box(0.28, 0.01, 0.12, m), -0.14, 0, 0)); b.add(wl, wr); [-0.03, 0.03].forEach(x => b.add(at(sph(0.012, new THREE.MeshBasicMaterial({ color: 0xff3030 })), x, 0.02, 0.07))); b.userData.w = [wl, wr]; return b; }
+for (let i = 0; i < 10; i++) { const b = makeBat(); spooky.add(b); bats.push({ b, r: 8 + Math.random() * 10, h: 6 + Math.random() * 5, a: Math.random() * 6, s: 0.4 + Math.random() * 0.4 }); }
+// silly tombstones
+const EPITAPHS = ["Mr. Whiskers' hairball", 'Here lies a sock', 'RIP my homework', 'Boo-tiful nap spot', 'Lost: one squeaky toy'];
+function tomb(x, z, i) { const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = (Math.random() - 0.5) * 0.4; t.add(at(box(0.7, 0.9, 0.16, M(0x8a8a94, 0.95)), 0, 0.45, 0)); { const top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.16, 16, 1, false, 0, Math.PI), M(0x8a8a94, 0.95)); top.rotation.set(Math.PI / 2, Math.PI / 2, 0); top.position.y = 0.9; t.add(top); }
+  const sg = bubble(EPITAPHS[i % EPITAPHS.length], 0.65); sg.position.set(0, 0.5, 0.09); t.add(sg); t.add(at(box(0.6, 0.05, 1.0, M(0x2a2418, 1)), 0, 0.02, 0.65)); spooky.add(t); return t; }
+// graveyard where the zombie puppies come from
+const YARD = new THREE.Vector3(10, 0, -6), YR = 7;
+for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; if (Math.abs(a - Math.PI * 0.75) < 0.25) continue; spooky.add(at(box(0.06, 0.9, 0.06, M(0x222026, 0.6, 0.6)), YARD.x + Math.cos(a) * YR, 0.45, YARD.z + Math.sin(a) * YR)); }
+const graves = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.3, r = 3.5 + (i % 2) * 1.8; const x = YARD.x + Math.cos(a) * r, z = YARD.z + Math.sin(a) * r; tomb(x, z, i); graves.push(new THREE.Vector3(x, 0, z + 0.65)); }
+const ySign = bubble('Zombie Puppy Yard', 1.4); ySign.position.set(YARD.x - YR * 0.7, 1.8, YARD.z + YR * 0.7); spooky.add(ySign);
+
+// ---- zombie puppies ----
+function makePuppy(happy) {
+  const g = new THREE.Group(); const fur = new THREE.MeshStandardMaterial({ color: happy ? 0xd9a066 : 0x7fae6a, roughness: 0.9 }), dark = M(happy ? 0x8a5a2a : 0x4a6a3a, 0.9);
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), fur); body.scale.set(1, 0.85, 1.4); body.position.y = 0.3; g.add(body);
+  const head = new THREE.Group(); head.position.set(0, 0.48, 0.28); g.add(head); head.add(new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 12), fur));
+  const snout = at(new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 8), fur), 0, -0.04, 0.13); snout.scale.set(1, 0.8, 1.2); head.add(snout); head.add(at(sph(0.03, M(0x111111, 0.3)), 0, -0.01, 0.23));
+  const ears = [-1, 1].map(s => { const e = at(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), dark), s * 0.13, 0.02, -0.02); e.scale.set(0.5, 1.4, 0.9); head.add(e); return e; });
+  const eyesX = new THREE.Group(), eyesHappy = new THREE.Group(); head.add(eyesX, eyesHappy);
+  { const xm = M(0x1a1a1a, 0.5); [[-1, 1], [1, -1]].forEach(([a]) => { const b1 = at(box(0.055, 0.012, 0.012, xm), -0.06, 0.04, 0.13); b1.rotation.z = a * 0.8; eyesX.add(b1); }); eyesX.add(at(sph(0.035, M(0xfff27a, 0.3)), 0.06, 0.045, 0.12)); eyesX.add(at(sph(0.015, M(0x111111, 0.3)), 0.06, 0.045, 0.15));
+    eyesX.add(at(box(0.12, 0.008, 0.01, M(0x2a3a2a, 0.5)), 0, 0.1, 0.12)); for (let k = 0; k < 4; k++) eyesX.add(at(box(0.008, 0.03, 0.01, M(0x2a3a2a, 0.5)), -0.045 + k * 0.03, 0.1, 0.125)); }
+  [-0.06, 0.06].forEach(x => { eyesHappy.add(at(sph(0.03, M(0x111111, 0.2)), x, 0.04, 0.12)); eyesHappy.add(at(sph(0.01, new THREE.MeshBasicMaterial({ color: 0xffffff })), x + 0.01, 0.05, 0.145)); });
+  const tongue = at(box(0.04, 0.008, 0.07, M(0xff6f8f, 0.5)), 0, -0.1, 0.2); tongue.rotation.x = 0.4; head.add(tongue);
+  const legs = [[-0.1, 0.17], [0.1, 0.17], [-0.1, -0.17], [0.1, -0.17]].map(([x, z]) => { const L = new THREE.Group(); L.position.set(x, 0.22, z); L.add(at(cyl(0.035, 0.035, 0.22, fur, 8), 0, -0.11, 0)); L.add(at(sph(0.045, dark), 0, -0.22, 0.01)); g.add(L); return L; });
+  const tail = new THREE.Group(); tail.position.set(0, 0.36, -0.26); g.add(tail); { const tp = at(cyl(0.02, 0.03, 0.18, fur, 6), 0, 0.08, -0.03); tp.rotation.x = -0.6; tail.add(tp); }
+  const hit = at(new THREE.Mesh(new THREE.SphereGeometry(0.33, 8, 6), hitMat), 0, 0.35, 0.05); g.add(hit);
+  const p = { g, fur, dark, head, ears, legs, tail, hit, eyesX, eyesHappy, tongue, hp: 2, cured: !!happy, t: Math.random() * 6, flash: 0, rise: 0, life: 0 };
+  setHappy(p, !!happy); return p;
+}
+function setHappy(p, h) { p.eyesX.visible = !h; p.eyesHappy.visible = h; p.tongue.visible = h; p.fur.color.setHex(h ? [0xd9a066, 0xf2e0c0, 0x5a3a22, 0xffffff][Math.floor(Math.random() * 4)] : 0x7fae6a); p.dark.color.setHex(h ? 0x8a5a2a : 0x4a6a3a); p.dark = p.dark; }
+const zombies = []; let spawnT = 0;
+function spawnZombie() {
+  const at0 = graves[Math.floor(Math.random() * graves.length)], p = makePuppy(false); p.g.position.copy(at0); p.g.position.y = -0.6; p.rise = 1; spooky.add(p.g); zombies.push(p); SND.groan(0.9 + Math.random() * 0.3);
+  p.hit.userData.zombie = p;
+}
+function hurtZombie(p, how) {
+  if (p.cured || p.rise > 0) return; p.hp--; p.flash = 0.25; SND.bonk();
+  camera.getWorldPosition(camWorld); const away = p.g.getWorldPosition(tmpV2).sub(camWorld).setY(0).normalize(); p.g.position.addScaledVector(away, 0.5);
+  if (p.hp <= 0) cureZombie(p, how);
+}
+function cureZombie(p, how) {
+  p.cured = true; setHappy(p, true); p.life = 5; SND.woof(); qAdd('cure'); qAdd(how + 'Cure'); S.cured = (S.cured || 0) + 1;
+  const hb = makeSparkle(40, 0.5, 0.08); hb.material.color.setHex(0xff7eb6); hb.position.set(0, 0.6, 0); p.g.add(hb);
+  gain(3, 3, ['Cured! The puppy is happy again!', 'Woof woof! Thank you, Alice!', 'Zombie no more! Good puppy!'][S.cured % 3] + ' +3');
+  if (S.cured % 5 === 0) toast(S.cured + ' puppies saved!', 'You are the bravest cat in town');
+  save();
+}
+// weapons: a glowing sword on the left paw, a laser (or water squirter) on the right
+const swordMat = new THREE.MeshStandardMaterial({ color: 0xff9ad6, emissive: 0xff4fb0, emissiveIntensity: 1.6 });
+const swords = ctrls.map(s => { const sw = new THREE.Group(); sw.add(at(cyl(0.018, 0.018, 0.12, M(0x3a2a4a, 0.5), 8), 0, 0, 0)); sw.children[0].rotation.x = Math.PI / 2;
+  const blade = at(box(0.03, 0.012, 0.75, swordMat), 0, 0, -0.42); sw.add(blade); sw.add(at(box(0.14, 0.02, 0.03, GOLD), 0, 0, -0.06)); sw.visible = false; s.grip.add(sw); sw.position.set(0, 0.02, -0.02); return { sw, tip: new THREE.Vector3(), prev: new THREE.Vector3(), has: false }; });
+const beams = [];
+function fireBlaster(rc) {
+  const o = rc.ray.origin.clone(), d = rc.ray.direction.clone(), water = S.blaster === 'water';
+  const targets = zombies.filter(z => !z.cured && z.rise <= 0).map(z => z.hit);
+  const h = targets.length ? new THREE.Raycaster(o, d, 0, 25).intersectObjects(targets, false)[0] : null;
+  const end = h ? h.point.clone() : o.clone().addScaledVector(d, 12);
+  if (water) { SND.squirt(); for (let k = 0; k < 10; k++) { const drop = sph(0.03, new THREE.MeshStandardMaterial({ color: 0x7ad3ff, transparent: true, opacity: 0.85, roughness: 0.1 })); drop.position.copy(o); scene.add(drop); beams.push({ m: drop, from: o.clone(), to: end.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.15, (Math.random() - 0.5) * 0.15, 0)), t: -k * 0.03, life: 0.35 }); } }
+  else { SND.zap(); const len = o.distanceTo(end); const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, len, 6), new THREE.MeshBasicMaterial({ color: 0xff4fd8 })); bm.position.copy(o).lerp(end, 0.5); bm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); scene.add(bm); beams.push({ m: bm, life: 0.12, t: 0 }); }
+  if (h) { qAdd('laserHit'); setTimeout(() => hurtZombie(h.object.userData.zombie, 'laser'), water ? 250 : 0); }
+}
+// ---- the haunted house with jump scares ----
+const HH = new THREE.Vector3(-10, 0, -8);
+const hhMat = surface('painted_plaster_wall', [3, 1], { color: 0x5a4a6a });
+[[0, -4, 8, 0.2], [-4, 0, 0.2, 8], [4, 0, 0.2, 8], [-2.6, 4, 2.8, 0.2], [2.6, 4, 2.8, 0.2], [0, 1, 4.5, 0.2]].forEach(([x, z, w, d]) => { const m = at(box(w, 3.2, d, hhMat), HH.x + x, 1.6, HH.z + z); spooky.add(m); blockers.push(m); });
+spooky.add(at(box(8.2, 0.2, 8.2, M(0x2a2234, 0.9)), HH.x, 3.3, HH.z)); { const r = at(new THREE.Mesh(new THREE.ConeGeometry(6.2, 3.2, 4), M(0x241c2e, 0.9)), HH.x, 4.9, HH.z); r.rotation.y = Math.PI / 4; spooky.add(r); }
+{ const tw = at(cyl(1.0, 1.0, 4.5, hhMat, 12), HH.x + 3.2, 2.25, HH.z - 3.2); spooky.add(tw); spooky.add(at(cone(1.3, 2.2, M(0x241c2e, 0.9), 12), HH.x + 3.2, 5.6, HH.z - 3.2)); }
+spooky.add(at(box(8, 0.06, 8, surface('herringbone_parquet', [3, 3], { color: 0x5a4a3a })), HH.x, 0.03, HH.z));
+[[-2.2, 4.1], [2.2, 4.1], [-4.1, -1.5], [4.1, 1.5]].forEach(([x, z]) => { const w = at(box(0.7, 0.9, 0.05, new THREE.MeshStandardMaterial({ color: 0xffd36a, emissive: 0xffb020, emissiveIntensity: 0.8 })), HH.x + x, 2.1, HH.z + z); if (Math.abs(x) > 4) w.rotation.y = Math.PI / 2; spooky.add(w); });
+const hhSign = bubble('Haunted House: enter if you dare!', 1.6); hhSign.position.set(HH.x, 3.0, HH.z + 4.3); spooky.add(hhSign);
+const flick = [new THREE.PointLight(0x9a7aff, 2.5, 6), new THREE.PointLight(0xff8a3a, 2, 5)]; flick[0].position.set(HH.x, 2.6, HH.z + 2.5); flick[1].position.set(HH.x, 2.6, HH.z - 2.5); flick.forEach(l => spooky.add(l));
+spooky.add(at(box(0.9, 1.9, 0.5, M(0x3a2414, 0.8)), HH.x + 3.4, 0.95, HH.z - 3.4)); // closet
+const portrait = at(box(0.8, 1.0, 0.05, M(0x6a4a2a, 0.7)), HH.x - 3.88, 1.8, HH.z - 2); portrait.rotation.y = Math.PI / 2; spooky.add(portrait);
+{ const pe = [-0.12, 0.12].map(dz => { const e = at(sph(0.05, new THREE.MeshBasicMaterial({ color: 0xff3030 })), HH.x - 3.84, 1.95, HH.z - 2 + dz); spooky.add(e); return e; }); portrait.userData.eyes = pe; }
+const hhChest = new THREE.Group(); hhChest.position.set(HH.x - 2.5, 0.06, HH.z - 3.2); spooky.add(hhChest);
+hhChest.add(at(box(0.9, 0.5, 0.6, M(0x6a2a6a, 0.6)), 0, 0.25, 0)); const hhLid = at(box(0.92, 0.15, 0.62, M(0x8a3a8a, 0.6)), 0, 0.57, 0); hhChest.add(hhLid); hhChest.add(at(box(0.94, 0.06, 0.64, GOLD), 0, 0.5, 0));
+let hhOpen = false; pickable(hhChest, () => { if (hhOpen) { say('Empty! Come back for more spooky fun.'); return; } hhOpen = true; hhLid.rotation.x = -1.2; hhLid.position.set(0, 0.7, -0.25); qAdd('haunt'); gain(25, 15, 'You made it through the Haunted House! +25 fish'); sfx.levelup(); });
+// the scares
+function ghostCat() { const g = new THREE.Group(); const sheet = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xc8d8ff, emissiveIntensity: 0.6, transparent: true, opacity: 0.92 });
+  const b = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.8, 20, 1, true), sheet); b.position.y = -0.1; g.add(b); g.add(at(sph(0.26, sheet), 0, 0.28, 0)); [-1, 1].forEach(s => g.add(at(cone(0.08, 0.16, sheet, 4), s * 0.15, 0.5, 0)));
+  [-0.09, 0.09].forEach(x => g.add(at(sph(0.06, new THREE.MeshBasicMaterial({ color: 0x111111 })), x, 0.32, 0.22))); { const m = at(sph(0.07, new THREE.MeshBasicMaterial({ color: 0x111111 })), 0, 0.17, 0.23); m.scale.set(1, 1.4, 0.5); g.add(m); } return g; }
+function skeletonCat() { const g = new THREE.Group(), bone = M(0xf2f0e6, 0.6); g.add(at(sph(0.16, bone), 0, 0.2, 0)); [-1, 1].forEach(s => g.add(at(cone(0.06, 0.12, bone, 4), s * 0.1, 0.36, 0)));
+  [-0.06, 0.06].forEach(x => g.add(at(sph(0.04, new THREE.MeshBasicMaterial({ color: 0x111111 })), x, 0.22, 0.13))); g.add(at(cyl(0.015, 0.015, 0.5, bone, 6), 0, -0.15, 0)); for (let k = 0; k < 5; k++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.1 - k * 0.012, 0.012, 6, 16, Math.PI), bone); r.position.set(0, -0.02 - k * 0.07, 0); g.add(r); }
+  [-1, 1].forEach(s => [0, 1].forEach(k => g.add(at(cyl(0.012, 0.012, 0.3, bone, 6), s * 0.08, -0.25 - k * 0.15, 0)))); g.add(at(cyl(0.006, 0.006, 3, M(0xdddddd, 0.5), 4), 0, 1.7, 0)); return g; }
+const SCARES = [
+  { p: new THREE.Vector3(HH.x, 0, HH.z + 2.6), armed: true, kind: 'ghost' },
+  { p: new THREE.Vector3(HH.x - 2.4, 0, HH.z - 1.2), armed: true, kind: 'skeleton' },
+  { p: new THREE.Vector3(HH.x + 2.6, 0, HH.z - 2.4), armed: true, kind: 'bats' },
+  { p: new THREE.Vector3(HH.x - 2.5, 0, HH.z - 2.2), armed: true, kind: 'portrait' },
+];
+const live = [];
+function scare(kind) {
+  camera.getWorldPosition(camWorld); const f = headForward(), pos = camWorld.clone().addScaledVector(f, 0.85);
+  if (kind === 'ghost') { const g = ghostCat(); g.position.copy(pos); g.position.y = camWorld.y - 0.1; g.lookAt(camWorld.x, g.position.y, camWorld.z); g.scale.setScalar(0.2); scene.add(g); live.push({ o: g, t: 0, kind }); SND.boo(); }
+  if (kind === 'skeleton') { const g = skeletonCat(); g.position.copy(pos); g.position.y = camWorld.y + 1.6; g.lookAt(camWorld.x, g.position.y, camWorld.z); scene.add(g); live.push({ o: g, t: 0, kind, y0: camWorld.y }); SND.rattle(); setTimeout(SND.screech, 150); }
+  if (kind === 'bats') { SND.screech(); for (let k = 0; k < 14; k++) { const b = makeBat(); const st = new THREE.Vector3(HH.x + SX + 3.4, 1.2 + Math.random() * 0.6, HH.z - 3.2); b.position.copy(st); scene.add(b); live.push({ o: b, t: -k * 0.05, kind, from: st, to: camWorld.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 0.6, (Math.random() - 0.5) * 1.2)) }); } }
+  if (kind === 'portrait') { const g = ghostCat(); g.scale.setScalar(0.2); const pp = portrait.getWorldPosition(new THREE.Vector3()); g.position.copy(pp); scene.add(g); live.push({ o: g, t: 0, kind, from: pp, to: pos.clone().setY(camWorld.y - 0.05) }); SND.boo(); }
+  qAdd('scared');
+}
+let swordUsedT = 0;
+function enterSpooky() { teleportTo(new THREE.Vector3(SX, 0, SZ + 9)); SCARES.forEach(s => s.armed = true); hhOpen = false; hhLid.rotation.x = 0; hhLid.position.set(0, 0.57, 0); spawnT = 2; toast('Spooky Land!', 'Zombie puppies! Swing your left paw sword, pull the right trigger for lasers'); SND.groan(0.7); }
+function leaveSpooky() { zombies.forEach(z => spooky.remove(z.g)); zombies.length = 0; live.forEach(l => scene.remove(l.o)); live.length = 0; swords.forEach(s => s.sw.visible = false); }
+function spookyTick(dt, t) {
+  camera.getWorldPosition(camWorld); const p = gateSwirl.getWorldPosition(tmpV2);
+  if (world === 'town') { swirl(gateSwirl, t + 1); if (portalCool < 0 && Math.hypot(camWorld.x - p.x, camWorld.z - p.z) < 0.55) tryGate(); }
+  for (let i = beams.length - 1; i >= 0; i--) { const b = beams[i]; b.t += dt; if (b.from) { const k = Math.max(0, b.t / b.life); b.m.position.lerpVectors(b.from, b.to, Math.min(1, k)); } if (b.t > b.life) { scene.remove(b.m); beams.splice(i, 1); } }
+  if (world !== 'spooky') return;
+  swirl(sPortal, t); const q = sPortal.getWorldPosition(tmpV2); if (portalCool < 0 && Math.hypot(camWorld.x - q.x, camWorld.z - q.z) < 0.55) { goTo('town'); return; }
+  const lx = camWorld.x - SX, lz = camWorld.z - SZ, d0 = Math.hypot(lx, lz); if (d0 > SR) { const k = (d0 - SR) / d0; rig.position.x -= lx * k; rig.position.z -= lz * k; }
+  bats.forEach(b => { b.a += dt * b.s; b.b.position.set(Math.cos(b.a) * b.r, b.h + Math.sin(b.a * 2) * 0.6, -10 + Math.sin(b.a) * b.r); b.b.rotation.y = -b.a; const f = Math.sin(t * 16 + b.r) * 0.8; b.b.userData.w[0].rotation.z = f; b.b.userData.w[1].rotation.z = -f; });
+  flick[0].intensity = 2.5 * (Math.random() < 0.06 ? 0.1 : 1); flick[1].intensity = 2 * (0.7 + Math.sin(t * 13) * 0.3);
+  if ((ambT -= dt) < 0) { ambT = 6 + Math.random() * 6; if (AC) { if (Math.random() < 0.5) SND.groan(0.6); else { tone(420, AC.currentTime, 0.4, 'sine', 0.05); tone(330, AC.currentTime + 0.45, 0.6, 'sine', 0.05); } } }
+  // jump scares inside the haunted house
+  SCARES.forEach(s => { const dx = lx - s.p.x, dz = lz - s.p.z, d = Math.hypot(dx, dz); if (s.armed && d < 1.0) { s.armed = false; s.cool = 40; scare(s.kind); } if (!s.armed && d > 3 && (s.cool -= dt) < 0) s.armed = true; });
+  for (let i = live.length - 1; i >= 0; i--) { const l = live[i]; l.t += dt; const o = l.o;
+    if (l.kind === 'ghost') { o.scale.setScalar(Math.min(1.25, 0.2 + l.t * 6)); if (l.t > 1.3) { o.position.y += dt * 2; o.children.forEach(c => c.material && (c.material.opacity = Math.max(0, 0.92 - (l.t - 1.3)))); } if (l.t > 2.4) { scene.remove(o); live.splice(i, 1); } }
+    else if (l.kind === 'skeleton') { const k = Math.min(1, l.t * 4); o.position.y = l.y0 + 1.6 - k * 1.55; o.rotation.z = Math.sin(l.t * 9) * 0.3 * (1 - Math.min(1, l.t / 2)); if (l.t > 2.2) o.position.y += (l.t - 2.2) * 3; if (l.t > 3) { scene.remove(o); live.splice(i, 1); } }
+    else if (l.kind === 'bats') { if (l.t > 0) { const k = Math.min(1, l.t / 0.7); o.position.lerpVectors(l.from, l.to, k); if (k >= 1) o.position.y += (l.t - 0.7) * 4; const f = Math.sin(t * 20) * 0.9; o.userData.w[0].rotation.z = f; o.userData.w[1].rotation.z = -f; o.lookAt(camWorld); } if (l.t > 1.8) { scene.remove(o); live.splice(i, 1); } }
+    else if (l.kind === 'portrait') { const k = Math.min(1, l.t * 3); o.position.lerpVectors(l.from, l.to, k); o.scale.setScalar(0.2 + k * 1.0); o.lookAt(camWorld.x, o.position.y, camWorld.z); if (l.t > 1.6) { o.position.y += dt * 2; } if (l.t > 2.6) { scene.remove(o); live.splice(i, 1); } } }
+  // zombie puppies rise from the graves while Alice is near the yard
+  const inYard = Math.hypot(lx - YARD.x, lz - YARD.z) < YR + 4;
+  if (inYard && (spawnT -= dt) < 0 && zombies.filter(z => !z.cured).length < 5) { spawnT = 2.5 + Math.random() * 2.5; spawnZombie(); }
+  for (let i = zombies.length - 1; i >= 0; i--) { const z = zombies[i], g = z.g; z.t += dt;
+    if (z.flash > 0) { z.flash -= dt; z.fur.emissive.setHex(0xffffff); z.fur.emissiveIntensity = z.flash * 3; } else z.fur.emissiveIntensity = 0;
+    if (z.rise > 0) { z.rise -= dt * 0.8; g.position.y = -0.6 * Math.max(0, z.rise); g.rotation.z = Math.sin(z.t * 20) * 0.1 * z.rise; continue; } g.rotation.z = 0;
+    const tx = camWorld.x - SX - g.position.x, tz = camWorld.z - SZ - g.position.z, dd = Math.hypot(tx, tz);
+    if (!z.cured) { g.rotation.y = Math.atan2(tx, tz); if (dd > 0.55) { g.position.x += tx / dd * 0.42 * dt; g.position.z += tz / dd * 0.42 * dt; }
+      else if ((z.lick = (z.lick || 0) - dt) < 0) { z.lick = 3; say(['Slurp! Zombie puppy kisses!', 'Ruh-roh... BONES?', 'Grrr... I mean... woof?'][Math.floor(Math.random() * 3)]); SND.groan(1.3); }
+      g.position.y = Math.abs(Math.sin(z.t * 4)) * 0.04; z.head.rotation.z = Math.sin(z.t * 2) * 0.25; z.legs.forEach((L, k) => L.rotation.x = Math.sin(z.t * 6 + k * Math.PI) * 0.4); z.tail.rotation.y = 0;
+      if (Math.random() < dt * 0.15) SND.groan(0.9 + Math.random() * 0.3); }
+    else { z.life -= dt; g.rotation.y = Math.atan2(-tx, -tz); if (z.life < 3.5) { g.position.x -= tx / dd * 1.2 * dt; g.position.z -= tz / dd * 1.2 * dt; } g.position.y = Math.abs(Math.sin(z.t * 9)) * 0.12; z.tail.rotation.y = Math.sin(z.t * 22) * 0.7; z.legs.forEach((L, k) => L.rotation.x = Math.sin(z.t * 12 + k * Math.PI) * 0.6);
+      if (z.life < 0) { spooky.remove(g); zombies.splice(i, 1); } } }
+  // the sword: left paw in VR; a fast swing through a puppy cures it
+  const inXR = renderer.xr.isPresenting;
+  ctrls.forEach((s, i) => { const w = swords[i]; w.sw.visible = inXR && s.src?.handedness === 'left'; if (!w.sw.visible) { w.has = false; return; }
+    w.prev.copy(w.tip); w.sw.updateMatrixWorld(true); w.tip.set(0, 0, -0.6).applyMatrix4(w.sw.matrixWorld); const speed = w.has ? w.tip.distanceTo(w.prev) / Math.max(dt, 0.001) : 0; w.has = true;
+    if (speed > 1.2) zombies.forEach(z => { if (z.cured || z.rise > 0 || z.swordCd > 0) return; const zc = z.g.getWorldPosition(tmpV2).add(new THREE.Vector3(0, 0.35, 0)); const base = new THREE.Vector3(0, 0, -0.1).applyMatrix4(w.sw.matrixWorld);
+      const seg = new THREE.Line3(base, w.tip), cp = seg.closestPointToPoint(zc, true, new THREE.Vector3()); if (cp.distanceTo(zc) < 0.4) { z.swordCd = 0.4; qAdd('swordHit'); hurtZombie(z, 'sword'); s.src?.gamepad?.hapticActuators?.[0]?.pulse?.(0.6, 60); } });
+    zombies.forEach(z => z.swordCd = (z.swordCd || 0) - dt / 2);
+    const gp = s.src?.gamepad; const bBtn = !!(gp?.buttons[5]?.pressed); if (bBtn && !s.prevB) { S.blaster = S.blaster === 'laser' ? 'water' : 'laser'; say('Blaster: ' + (S.blaster === 'laser' ? 'LASER!' : 'WATER SQUIRTER!')); save(); } s.prevB = bBtn; });
+  ctrls.forEach(s => { if (s.src?.handedness !== 'right') return; const gp = s.src?.gamepad; const bBtn = !!(gp?.buttons[5]?.pressed); if (bBtn && !s.prevB) { S.blaster = S.blaster === 'laser' ? 'water' : 'laser'; say('Blaster: ' + (S.blaster === 'laser' ? 'LASER!' : 'WATER SQUIRTER!')); save(); } s.prevB = bBtn; });
+}
+
+// chapter 6 and the Puppy Park where saved puppies live
+CHAPTERS.push({ title: 'Brave Cat', reward: 'puppypark', prize: 'a Puppy Park for the puppies you saved', fish: 40, quests: [
+  { id: 'haunt', text: 'Find the treasure in the Haunted House', goal: 1, get: () => qv('haunt') },
+  { id: 'cure10', text: 'Turn 10 zombie puppies back into happy puppies', goal: 10, get: () => qv('cure') },
+  { id: 'both', text: 'Save a puppy with the sword AND with the laser', goal: 2, get: () => (qv('swordCure') > 0 ? 1 : 0) + (qv('laserCure') > 0 ? 1 : 0) }] });
+EXP_NAMES.puppypark = 'Puppy Park';
+if (S.exp.includes('puppypark')) buildExpansion('puppypark', false);
+
 // ---------- desktop controls ----------
 const keys = {}; let yaw = 0, pitch = -0.1, drag = null, mouse = new THREE.Vector2();
-window.__wj = { qs: () => ({ qc: S.qc, exp: S.exp, done: S.qdone }), npcFeet: () => npcs.map(n => { n.body.updateMatrixWorld(true); return +new THREE.Box3().setFromObject(n.body.children[0], true).min.y.toFixed(3); }), shelf: (x, y, z, ry) => { const rec = { x, y, z, ry }; S.shelves.push(rec); placeShelf(rec); }, y: () => rig.position.y, tp: (x, y, z, up) => teleportTo(new THREE.Vector3(x, y, z), up), idle: () => { statue.busy = 0; statue.play('idle', 0); }, goTo: w => goTo(w), look: (x, z, ya, pi) => { rig.position.set(x, 0, z); yaw = ya; pitch = pi; }, wear: (ids, eyes) => { S.wear.own = [...ids]; S.wear.on = [...ids]; if (eyes) selectEyes(eyes); showWear(); }, kOut: () => { keepOut(); camera.getWorldPosition(camWorld); return camWorld.toArray(); }, cam: () => { camera.getWorldPosition(camWorld); return camWorld.toArray(); }, world: () => world };
+window.__wj = { sp: { scare: k => scare(k), spawn: () => spawnZombie(), zs: () => zombies.map(z => [z.cured, +z.rise.toFixed(2), z.hp]), zap: () => { const z = zombies.find(z => !z.cured && z.rise <= 0); if (!z) return 'none'; camera.getWorldPosition(camWorld); const tg = z.g.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.35, 0)); interact(new THREE.Raycaster(camWorld.clone(), tg.sub(camWorld).normalize())); return 'ok'; } }, qs: () => ({ qc: S.qc, exp: S.exp, done: S.qdone }), npcFeet: () => npcs.map(n => { n.body.updateMatrixWorld(true); return +new THREE.Box3().setFromObject(n.body.children[0], true).min.y.toFixed(3); }), shelf: (x, y, z, ry) => { const rec = { x, y, z, ry }; S.shelves.push(rec); placeShelf(rec); }, y: () => rig.position.y, tp: (x, y, z, up) => teleportTo(new THREE.Vector3(x, y, z), up), idle: () => { statue.busy = 0; statue.play('idle', 0); }, goTo: w => goTo(w), look: (x, z, ya, pi) => { rig.position.set(x, 0, z); yaw = ya; pitch = pi; }, wear: (ids, eyes) => { S.wear.own = [...ids]; S.wear.on = [...ids]; if (eyes) selectEyes(eyes); showWear(); }, kOut: () => { keepOut(); camera.getWorldPosition(camWorld); return camWorld.toArray(); }, cam: () => { camera.getWorldPosition(camWorld); return camWorld.toArray(); }, world: () => world };
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyB') { initAudio(); toggleMenu(); } });
 addEventListener('keyup', e => keys[e.code] = false);
 renderer.domElement.addEventListener('pointerdown', e => { initAudio(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
@@ -1819,6 +2037,7 @@ function startPlaying() { initAudio(); titleEl.style.display = 'none'; if (!play
 houseWalls = blockers.filter(o => o !== door); S.pieces.forEach(r => placePiece(r, false)); S.shelves.forEach(r => placeShelf(r));
 drawHud(); updatePaws();
 const playBtn = document.getElementById('play');
+{ const ck = document.getElementById('scaryChk'); ck.checked = !!S.scary; ck.onchange = () => { S.scary = ck.checked; save(); }; }
 loadTxt.textContent = 'The cats are awake!'; bar.style.width = '100%';
 playBtn.onclick = () => { startPlaying(); say('Hi Alice! The kittens in the nursery are hungry!'); };
 showTitle();
@@ -1873,7 +2092,7 @@ renderer.setAnimationLoop(() => {
     // glide forward from paw steps, slowing down like padding to a stop
     if (walkVel.lengthSq() > 1e-4) { moveWithCollision(walkVel.x * dt, walkVel.z * dt); walkVel.multiplyScalar(Math.exp(-2.2 * dt)); if (walkVel.length() > 2.2) walkVel.setLength(2.2); }
   }
-  keepOut(); supportTick(dt); gardenTick(dt, t); questTick(dt); expansionTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
+  keepOut(); supportTick(dt); gardenTick(dt, t); spookyTick(dt, t); questTick(dt); expansionTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
 
   // world animation
   fishCoins.forEach((f, i) => { f.obj.rotation.y += dt * 1.5; f.obj.position.y = 0.4 + Math.sin(t * 2 + i) * 0.08; });
