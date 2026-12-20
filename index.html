@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Cat Town VR</title>
+<title>Cat Super Ultra Fun Town</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet">
@@ -20,18 +20,43 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:Fr
 #bar i{display:block;height:100%;width:0;background:#ff7eb6;transition:width .2s}
 #help{position:fixed;left:12px;bottom:12px;background:#fffd;border-radius:14px;padding:10px 14px;font-size:14px;color:#3a1d55;z-index:2;max-width:300px;line-height:1.35}
 #hudDesk{position:fixed;left:12px;top:12px;z-index:2;pointer-events:none;width:256px}
+#parent{position:fixed;inset:0;background:#3a1d55e6;z-index:10;display:flex;align-items:center;justify-content:center;padding:16px}
+#parent[hidden]{display:none}
+.pp{background:#fff;border-radius:24px;padding:22px;max-width:420px;width:100%;color:#3a1d55;text-align:center}
+.pp h2{margin:0 0 6px;font-size:30px}.pp label{display:block;text-align:left;font-weight:700;margin:12px 0}
+.pp select{display:block;width:100%;font:18px Fredoka,sans-serif;padding:10px;border-radius:12px;border:2px solid #d9c6ea;margin-top:6px;min-height:44px}
+.dots{display:flex;gap:12px;justify-content:center;margin:10px 0 14px}.dots i{width:22px;height:22px;border-radius:50%;border:3px solid #5b2a86}.dots i.on{background:#5b2a86}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.keys button,.pbtns button{font:700 26px Fredoka,sans-serif;border:0;border-radius:16px;background:#f1e6fa;color:#3a1d55;min-height:60px;cursor:pointer}
+.pbtns{display:grid;gap:10px;margin-top:10px}.pbtns button{font-size:20px;min-height:52px}#pSave{background:#ff7eb6;color:#fff}
+.link{background:none;border:0;color:#5b2a86;font:700 18px Fredoka,sans-serif;margin-top:12px;min-height:44px;cursor:pointer}
 #VRButton{font-family:Fredoka,sans-serif!important;font-size:18px!important;background:#ff7eb6!important;border:0!important;opacity:1!important;border-radius:999px!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <div id="title">
-  <h1>Cat Town</h1>
+  <h1>Cat Super Ultra Fun Town</h1>
   <p>You are a cat. Build your town, eat yummy tuna, and find the secret key...</p>
   <div id="bar"><i></i></div>
   <p id="loadtxt">Waking up the cats...</p>
+  <p id="locktxt" style="font-weight:700"></p>
   <button id="play" disabled>Loading...</button>
   <button id="reset" class="alt">Start over</button>
+  <button id="parentBtn" class="alt">Parent settings</button>
+</div>
+<div id="parent" hidden>
+  <div class="pp">
+    <h2 id="ph">Parent settings</h2>
+    <p id="pmsg"></p>
+    <div id="pinStage"><div id="pinDots" class="dots"></div><div class="keys" id="keys"></div></div>
+    <div id="setStage" hidden>
+      <label>Minutes per play <select id="pMins"><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="30">30</option><option value="45">45</option><option value="60">60</option><option value="0">No limit</option></select></label>
+      <label>Nap time after <select id="pNap"><option value="30">30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="tomorrow">Until tomorrow</option></select></label>
+      <p id="pToday"></p>
+      <div class="pbtns"><button id="pUnlock">Unlock now</button><button id="pChange">Change PIN</button><button id="pSave">Save and close</button></div>
+    </div>
+    <button id="pClose" class="link">Close</button>
+  </div>
 </div>
 <div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce, left/right to turn. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
 <canvas id="hudDesk" width="512" height="200"></canvas>
@@ -57,6 +82,7 @@ const SAVE_KEY = 'cattown_v1';
 const fresh = () => ({ coins: 20, xp: 0, level: 1, pieces: [], hasKey: false, doorOpen: false, goldOpened: false, music: true, fur: 0, walk: 'paws', kittens: null });
 let S = fresh();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) S = Object.assign(fresh(), s); } catch (e) {}
+if (!S.calicoSet) { S.fur = 5; S.calicoSet = true; }
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---------- game data ----------
@@ -90,6 +116,7 @@ const FUR = [
   { name: 'Silver', ramp: [[28, 28, 34], [150, 150, 160], [246, 246, 248]], paw: '#d8d8de' },
   { name: 'Midnight', ramp: [[8, 8, 10], [42, 40, 44], [235, 235, 235]], paw: '#2a282c' },
   { name: 'Cream', ramp: [[120, 88, 58], [226, 196, 152], [255, 250, 240]], paw: '#fff4e2' },
+  { name: 'Calico', ramp: null, paw: 'calico' },
 ];
 const SONGS = [
   ['Believer', 'Imagine Dragons', '7wtfhZwyrcc'], ['Thunder', 'Imagine Dragons', 'fKopy74weus'], ['Radioactive', 'Imagine Dragons', 'ktvTqknDobU'],
@@ -307,7 +334,7 @@ for (let i = 0; i <= GN; i++) {
   scene.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, GN * TILE), lineMat), GX0 + i * TILE, 0.065, GZ0 + GN * TILE / 2));
   scene.add(at(new THREE.Mesh(new THREE.BoxGeometry(GN * TILE, 0.01, 0.03), lineMat), 0, 0.065, GZ0 + i * TILE));
 }
-const signPlaza = bubble('Cat Town Plaza: build here!', 1.6); signPlaza.position.set(0, 1.0, -3.2); scene.add(signPlaza);
+const signPlaza = bubble('Cat Super Ultra Fun Town: build here!', 1.6); signPlaza.position.set(0, 1.0, -3.2); scene.add(signPlaza);
 
 // ---------- cat house (x 10..22, z -6..6) ----------
 const house = new THREE.Group(); scene.add(house);
@@ -437,83 +464,152 @@ function applyDoor() {
 }
 applyDoor();
 
-// ---------- realistic cats: breeds ----------
+// ---------- realistic cats: breeds built from "genes" ----------
 const CATM = { coon: A.cat, short: A.short, sphynx: A.sphynx, sphynx2: A.sphynx2 };
 const nativeH = {};
 for (const k in CATM) { const b = new THREE.Box3().setFromObject(CATM[k].scene); nativeH[k] = Math.max(0.05, b.max.y - b.min.y); }
-const R = { ginger: FUR[1].ramp, silver: FUR[2].ramp, midnight: FUR[3].ramp, cream: FUR[4].ramp,
-  blue: [[30, 34, 44], [118, 126, 140], [214, 218, 226]], white: [[160, 150, 140], [240, 234, 226], [255, 255, 255]], tortie: [[18, 12, 9], [66, 44, 30], [190, 160, 130]] };
+// coat colors: dark, middle and light tones the fur is recolored to
+const C = { ginger: FUR[1].ramp, silver: FUR[2].ramp, black: FUR[3].ramp, cream: FUR[4].ramp,
+  blue: [[30, 34, 44], [118, 126, 140], [214, 218, 226]], white: [[170, 160, 150], [242, 236, 228], [255, 255, 255]],
+  chocolate: [[25, 15, 10], [100, 62, 40], [210, 180, 150]], lilac: [[70, 64, 72], [165, 154, 166], [238, 232, 238]],
+  cinnamon: [[50, 30, 20], [168, 108, 68], [240, 215, 190]], golden: [[60, 40, 15], [205, 152, 72], [250, 236, 200]],
+  ruddy: [[58, 30, 14], [178, 100, 54], [232, 182, 130]], tortie: [[18, 12, 9], [66, 44, 30], [190, 160, 130]], fawn: [[90, 70, 60], [200, 170, 150], [245, 230, 220]] };
+const POINT = { seal: [0.36, 0.27, 0.22], blue: [0.48, 0.52, 0.62], lilac: [0.72, 0.66, 0.74], flame: [0.95, 0.58, 0.32], choc: [0.52, 0.36, 0.26] };
+const BI = { black: [0.14, 0.13, 0.13], blue: [0.5, 0.54, 0.62], red: [0.92, 0.55, 0.28], brown: [0.45, 0.32, 0.22], cream: [0.95, 0.82, 0.62] };
+// g: m = body (coon long, short, sphynx, sphynx2), c = coat, p = pattern, t = quirks, h = height in meters
+const B = (name, m, c, p, t, h, unlock) => ({ name, g: { m, c, p, t: t || [], h }, unlock: unlock || { start: true } });
 const BREEDS = [
-  { name: 'Maine Coon', m: 'coon', h: 0.6 },
-  { name: 'Red Maine Coon', m: 'coon', h: 0.6, ramp: R.ginger },
-  { name: 'Silver Maine Coon', m: 'coon', h: 0.6, ramp: R.silver },
-  { name: 'Black Maine Coon', m: 'coon', h: 0.6, ramp: R.midnight },
-  { name: 'Cream Longhair', m: 'coon', h: 0.58, ramp: R.cream },
-  { name: 'Balinese', m: 'coon', h: 0.56, ramp: R.cream, points: true },
-  { name: 'American Shorthair', m: 'short', h: 0.48 },
-  { name: 'Orange Tabby', m: 'short', h: 0.48, ramp: R.ginger },
-  { name: 'British Shorthair', m: 'short', h: 0.5, ramp: R.blue },
-  { name: 'Black Cat', m: 'short', h: 0.47, ramp: R.midnight },
-  { name: 'Siamese', m: 'short', h: 0.46, ramp: R.cream, points: true },
-  { name: 'Calico', m: 'short', h: 0.47, ramp: R.white, patches: ['#d9822b', '#1c1714'] },
-  { name: 'Tortoiseshell', m: 'short', h: 0.47, ramp: R.tortie, patches: ['#c8662a', '#8a4a22'] },
-  { name: 'Silver Tabby', m: 'short', h: 0.48, ramp: R.silver },
-  { name: 'Sphynx', m: 'sphynx', h: 0.44, still: true },
-  { name: 'Blue Sphynx', m: 'sphynx2', h: 0.44, still: true },
+  // the first 16 are the original Cat Town cats (saved kittens refer to them by number)
+  B('Maine Coon', 'coon', null, '', [], 0.6), B('Red Maine Coon', 'coon', 'ginger', '', [], 0.6), B('Silver Maine Coon', 'coon', 'silver', '', [], 0.6), B('Black Maine Coon', 'coon', 'black', '', [], 0.6),
+  B('Cream Longhair', 'coon', 'cream', '', [], 0.58), B('Balinese', 'coon', 'cream', 'p:seal', [], 0.54), B('American Shorthair', 'short', 'silver', '', [], 0.48), B('Orange Tabby', 'short', 'ginger', '', [], 0.48),
+  B('British Shorthair', 'short', 'blue', 'sl', [], 0.5), B('Black Cat', 'short', 'black', 'sl', [], 0.47), B('Siamese', 'short', 'cream', 'p:seal', [], 0.46), B('Calico', 'short', 'white', 'pt:calico', [], 0.47),
+  B('Tortoiseshell', 'short', 'tortie', 'pt:tortie', [], 0.47), B('Silver Tabby', 'short', 'silver', '', [], 0.48), B('Sphynx', 'sphynx', null, '', [], 0.44), B('Blue Sphynx', 'sphynx2', null, '', [], 0.44),
+  // unlocked by Alice's level
+  B('Persian', 'coon', 'white', 'sl', ['flat'], 0.5, { lvl: 2 }), B('Burmese', 'short', 'chocolate', 'sl', [], 0.45, { lvl: 2 }), B('Abyssinian', 'short', 'ruddy', 'sl', ['long'], 0.47, { lvl: 2 }),
+  B('Russian Blue', 'short', 'blue', 'sl', [], 0.47, { lvl: 2 }), B('Ragdoll', 'coon', 'cream', 'p:seal', [], 0.62, { lvl: 2 }),
+  B('Scottish Fold', 'short', 'silver', '', ['fold'], 0.46, { lvl: 3 }), B('Munchkin', 'short', 'ginger', '', ['short'], 0.36, { lvl: 3 }), B('Bengal', 'short', 'golden', 'sp', [], 0.5, { lvl: 3 }),
+  B('Manx', 'short', null, '', ['notail'], 0.46, { lvl: 3 }), B('Norwegian Forest Cat', 'coon', 'silver', '', [], 0.64, { lvl: 3 }),
+  B('American Curl', 'short', 'cream', '', ['curl'], 0.46, { lvl: 4 }), B('Birman', 'coon', 'cream', 'p:seal', [], 0.55, { lvl: 4 }), B('Siberian', 'coon', 'golden', '', [], 0.62, { lvl: 4 }),
+  B('Turkish Angora', 'coon', 'white', 'sl', ['long'], 0.52, { lvl: 4 }), B('Devon Rex', 'short', 'lilac', 'sl', ['curl', 'long'], 0.42, { lvl: 4 }), B('Cornish Rex', 'short', 'white', 'bi:black', ['long'], 0.44, { lvl: 4 }),
+  B('Bombay', 'short', 'black', 'sl', [], 0.46, { lvl: 5 }), B('Chartreux', 'short', 'blue', 'sl', [], 0.5, { lvl: 5 }), B('Korat', 'short', 'silver', 'sl', [], 0.45, { lvl: 5 }),
+  B('Egyptian Mau', 'short', 'silver', 'sp', ['long'], 0.47, { lvl: 5 }), B('Japanese Bobtail', 'short', 'white', 'pt:calico', ['bob'], 0.45, { lvl: 5 }), B('Singapura', 'short', 'ruddy', 'sl', [], 0.36, { lvl: 5 }),
+  B('Turkish Van', 'coon', 'white', 'van:red', [], 0.55, { lvl: 6 }), B('LaPerm', 'coon', 'cinnamon', '', [], 0.5, { lvl: 6 }), B('Selkirk Rex', 'coon', 'lilac', '', [], 0.52, { lvl: 6 }),
+  B('American Bobtail', 'short', null, '', ['bob'], 0.5, { lvl: 6 }), B('Pixie-bob', 'short', 'golden', 'sp', ['bob'], 0.54, { lvl: 6 }), B('Kurilian Bobtail', 'coon', 'silver', '', ['bob'], 0.52, { lvl: 6 }),
+  B('Cymric', 'coon', null, '', ['notail'], 0.52, { lvl: 6 }),
+  B('Savannah', 'short', 'golden', 'sp', ['long'], 0.6, { lvl: 7 }), B('Chausie', 'short', 'golden', 'sl', ['long'], 0.6, { lvl: 7 }), B('Peterbald', 'sphynx2', null, '', ['long'], 0.46, { lvl: 7 }),
+  B('Donskoy', 'sphynx', null, '', [], 0.46, { lvl: 7 }), B('Lykoi', 'sphynx2', null, '', [], 0.44, { lvl: 7 }), B('Khao Manee', 'short', 'white', 'sl', [], 0.45, { lvl: 7 }), B('Thai', 'short', 'cream', 'p:seal', [], 0.47, { lvl: 7 }),
+  B('Toybob', 'short', 'ginger', 'p:flame', ['bob'], 0.32, { lvl: 8 }), B('Highlander', 'short', 'golden', 'sp', ['curl', 'bob'], 0.55, { lvl: 8 }), B('Sokoke', 'short', 'chocolate', '', ['long'], 0.46, { lvl: 8 }),
+  B('Aegean', 'short', 'white', 'bi:black', [], 0.46, { lvl: 8 }), B('European Shorthair', 'short', null, '', [], 0.48, { lvl: 8 }), B('Brazilian Shorthair', 'short', 'silver', '', [], 0.46, { lvl: 8 }),
+  B('American Wirehair', 'short', 'ginger', 'bi:red', [], 0.47, { lvl: 8 }), B('Arabian Mau', 'short', 'cream', 'sl', ['long'], 0.47, { lvl: 9 }), B('York Chocolate', 'coon', 'chocolate', 'sl', [], 0.55, { lvl: 9 }),
+  B('Chantilly-Tiffany', 'coon', 'chocolate', '', [], 0.54, { lvl: 9 }), B('Aphrodite Giant', 'coon', null, '', [], 0.68, { lvl: 9 }), B('Napoleon', 'coon', 'cream', '', ['short'], 0.4, { lvl: 10 }),
+  B('Tuxedo Cat', 'short', 'white', 'bi:black', [], 0.47, { lvl: 3 }),
+  // discovered by mixing two breeds (real-world crosses)
+  B('Himalayan', 'coon', 'cream', 'p:seal', ['flat'], 0.5, { cross: ['Persian', 'Siamese'] }), B('Exotic Shorthair', 'short', 'cream', 'sl', [], 0.45, { cross: ['Persian', 'American Shorthair'] }),
+  B('Tonkinese', 'short', 'cream', 'p:choc', [], 0.46, { cross: ['Siamese', 'Burmese'] }), B('Ocicat', 'short', 'cinnamon', 'sp', [], 0.5, { cross: ['Siamese', 'Abyssinian'] }),
+  B('Burmilla', 'short', 'silver', 'sl', [], 0.46, { cross: ['Burmese', 'Persian'] }), B('Snowshoe', 'short', 'cream', 'p:seal', [], 0.47, { cross: ['Siamese', 'American Shorthair'] }),
+  B('Havana Brown', 'short', 'chocolate', 'sl', [], 0.45, { cross: ['Siamese', 'Black Cat'] }), B('Oriental Shorthair', 'short', 'chocolate', 'sl', ['long'], 0.46, { cross: ['Siamese', 'British Shorthair'] }),
+  B('Colorpoint Shorthair', 'short', 'cream', 'p:flame', [], 0.46, { cross: ['Siamese', 'Orange Tabby'] }), B('Javanese', 'coon', 'cream', 'p:lilac', [], 0.52, { cross: ['Balinese', 'Oriental Shorthair'] }),
+  B('Serengeti', 'short', 'golden', 'sp', ['long'], 0.52, { cross: ['Bengal', 'Oriental Shorthair'] }), B('Scottish Straight', 'short', 'cream', '', [], 0.46, { cross: ['Scottish Fold', 'British Shorthair'] }),
+  B('Minuet', 'coon', 'white', 'sl', ['short'], 0.38, { cross: ['Munchkin', 'Persian'] }), B('Bambino', 'sphynx', null, '', ['short'], 0.32, { cross: ['Munchkin', 'Sphynx'] }),
+  B('Ragamuffin', 'coon', 'cream', 'bi:cream', [], 0.6, { cross: ['Ragdoll', 'Persian'] }), B('Toyger', 'short', 'ginger', '', [], 0.48, { cross: ['Bengal', 'American Shorthair'] }),
+  B('Australian Mist', 'short', 'golden', 'sp', [], 0.46, { cross: ['Burmese', 'Abyssinian'] }), B('Somali', 'coon', 'ruddy', 'sl', [], 0.5, { cross: ['Abyssinian', 'Persian'] }),
+  B('British Longhair', 'coon', 'blue', 'sl', [], 0.54, { cross: ['British Shorthair', 'Persian'] }), B('Nebelung', 'coon', 'blue', 'sl', ['long'], 0.54, { cross: ['Russian Blue', 'Norwegian Forest Cat'] }),
+  B('Oriental Longhair', 'coon', 'black', 'sl', ['long'], 0.5, { cross: ['Oriental Shorthair', 'Balinese'] }),
 ];
+const breedIdx = n => BREEDS.findIndex(b => b.name === n);
+const genesOf = x => typeof x === 'number' ? BREEDS[x].g : x;
+const gkey = g => [g.m, g.c, g.p].join('|');
 const baseMat = k => { let m; CATM[k].scene.traverse(o => { if (o.isSkinnedMesh) m = o.material; }); return m; };
-function recolor(img, ramp, patches) {
+function recolor(img, ramp, opt = {}) {
   const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
   const x = c.getContext('2d'); x.drawImage(img, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
   for (let j = 0; j < p.length; j += 4) {
-    const l = (0.3 * p[j] + 0.59 * p[j + 1] + 0.11 * p[j + 2]) / 255, a = l < 0.5 ? 0 : 1, t = l < 0.5 ? l * 2 : (l - 0.5) * 2;
+    let l = (0.3 * p[j] + 0.59 * p[j + 1] + 0.11 * p[j + 2]) / 255; if (opt.solid) l = 0.5 + (l - 0.5) * 0.35;
+    const a = l < 0.5 ? 0 : 1, t = l < 0.5 ? l * 2 : (l - 0.5) * 2;
     for (let k = 0; k < 3; k++) p[j + k] = ramp[a][k] + (ramp[a + 1][k] - ramp[a][k]) * t;
   }
   x.putImageData(d, 0, 0);
-  if (patches) { x.globalCompositeOperation = 'multiply'; let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
-    for (let i = 0; i < 46; i++) { const px = rnd() * c.width, py = rnd() * c.height, r = c.width * (0.04 + rnd() * 0.09), col = patches[i % patches.length];
-      const g = x.createRadialGradient(px, py, r * 0.3, px, py, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } }
+  let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  const blots = (n, r0, r1, cols) => { x.globalCompositeOperation = 'multiply'; for (let i = 0; i < n; i++) { const px = rnd() * c.width, py = rnd() * c.height, r = c.width * (r0 + rnd() * (r1 - r0)), col = cols[i % cols.length];
+    const g = x.createRadialGradient(px, py, r * 0.35, px, py, r); g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); } };
+  if (opt.patches === 'calico') blots(46, 0.04, 0.13, ['#d9822b', '#1c1714']);
+  if (opt.patches === 'tortie') blots(46, 0.04, 0.13, ['#c8662a', '#8a4a22']);
+  if (opt.spots) blots(420, 0.006, 0.016, ['#2a1a0e']);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = SRGB; tex.flipY = false; tex.anisotropy = 4; return tex;
 }
-const breedMats = {};
-function breedMat(bi) {
-  if (breedMats[bi]) return breedMats[bi];
-  const B = BREEDS[bi], base = baseMat(B.m);
-  if (!B.ramp && !B.points) return (breedMats[bi] = base);
-  const m = base.clone(); if (B.ramp) m.map = recolor(base.map.image, B.ramp, B.patches);
-  if (B.points) m.vertexColors = true;
-  return (breedMats[bi] = m);
+const matCacheG = {};
+function genesMat(g) {
+  const k = gkey(g); if (matCacheG[k]) return matCacheG[k];
+  const base = baseMat(g.m), p = g.p || '';
+  if (!g.c && !p) return (matCacheG[k] = base);
+  const m = base.clone();
+  if (g.c) m.map = recolor(base.map.image, C[g.c], { solid: p === 'sl', spots: p === 'sp', patches: p.startsWith('pt:') ? p.slice(3) : null });
+  if (/^(p|bi|van):/.test(p)) m.vertexColors = true;
+  return (matCacheG[k] = m);
 }
-// Siamese-style darker face, ears, legs and tail, worked out from where each point sits on the body
-const pointGeos = {};
+// darker points (Siamese) or white patches (tuxedo, Van) worked out from where each point sits on the body
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-function pointsGeo(geo, key) {
-  if (pointGeos[key]) return pointGeos[key];
-  const g = geo.clone(); g.computeBoundingBox(); const bb = g.boundingBox, P = g.attributes.position, n = P.count, col = new Float32Array(n * 3);
-  const sx = bb.max.x - bb.min.x, sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
+const pointGeos = {};
+function patternGeo(geo, m, p) {
+  const key = m + '|' + p; if (pointGeos[key]) return pointGeos[key];
+  const [kind, col] = p.split(':'); const g = geo.clone(); g.computeBoundingBox();
+  const bb = g.boundingBox, P = g.attributes.position, n = P.count, out = new Float32Array(n * 3);
+  const sy = bb.max.y - bb.min.y, sz = bb.max.z - bb.min.z;
   for (let i = 0; i < n; i++) {
     const y = (P.getY(i) - bb.min.y) / sy, z = (P.getZ(i) - bb.min.z) / sz;
     const face = smooth(0.74, 0.88, z) * smooth(0.38, 0.55, y), ears = smooth(0.84, 0.96, y), legs = 1 - smooth(0.12, 0.26, y), tail = (1 - smooth(0.14, 0.3, z)) * smooth(0.25, 0.4, y);
-    const e = Math.min(1, Math.max(face, ears, legs, tail));
-    col[i * 3] = 1 - e * 0.64; col[i * 3 + 1] = 1 - e * 0.73; col[i * 3 + 2] = 1 - e * 0.78;
+    let rgb;
+    if (kind === 'p') { const e = Math.min(1, Math.max(face, ears, legs, tail)), pc = POINT[col]; rgb = [1 - e * (1 - pc[0]), 1 - e * (1 - pc[1]), 1 - e * (1 - pc[2])]; }
+    else if (kind === 'bi') { const white = Math.min(1, Math.max(legs * 0.95, smooth(0.6, 0.75, z) * (1 - smooth(0.35, 0.5, y)), smooth(0.9, 0.97, z) * (1 - smooth(0.5, 0.6, y)))), bc = BI[col]; rgb = bc.map(v => v + (1 - v) * white); }
+    else { const colored = Math.min(1, Math.max(face * smooth(0.55, 0.65, y), ears, tail)), bc = BI[col]; rgb = bc.map(v => 1 - (1 - v) * colored); }
+    out[i * 3] = rgb[0]; out[i * 3 + 1] = rgb[1]; out[i * 3 + 2] = rgb[2];
   }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return (pointGeos[key] = g);
+  g.setAttribute('color', new THREE.BufferAttribute(out, 3)); return (pointGeos[key] = g);
 }
-function makeCat(bi) {
-  const B = BREEDS[bi], src = CATM[B.m];
+// tailless and bobtail breeds: drop the triangles that belong to the tail bones
+const tailGeos = {};
+function tailCut(mesh, key, keepFirst) {
+  const k = key + (keepFirst ? '|bob' : '|none'); if (tailGeos[k]) return tailGeos[k];
+  const cut = keepFirst ? /^(tail2|tail3|tail4|tail_05)$/ : /^(spine_07|tail1|tail2|tail3|tail4|tail_05)$/;
+  const bones = mesh.skeleton.bones, tailIdx = new Set(bones.map((b, i) => cut.test(b.name) ? i : -1).filter(i => i >= 0));
+  const g = mesh.geometry.clone(), si = g.attributes.skinIndex, sw = g.attributes.skinWeight, idx = g.index.array, keep = [];
+  const tailW = v => { let w = 0; for (let j = 0; j < 4; j++) if (tailIdx.has(si.getComponent(v, j))) w += sw.getComponent(v, j); return w; };
+  const tw = new Float32Array(si.count); for (let v = 0; v < si.count; v++) tw[v] = tailW(v);
+  for (let i = 0; i < idx.length; i += 3) if (tw[idx[i]] + tw[idx[i + 1]] + tw[idx[i + 2]] < 1.5) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+  g.setIndex(keep); return (tailGeos[k] = g);
+}
+// body quirks: bones are reset before each animation step and tweaked after it
+const Q_FOLD = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0, 0)), Q_CURL = new THREE.Quaternion().setFromEuler(new THREE.Euler(-1.1, 0, 0));
+function makeCat(x) {
+  const g = genesOf(x), src = CATM[g.m], t = g.t || [];
   const o = SkeletonUtils.clone(src.scene);
-  o.traverse(m => { if (m.isSkinnedMesh) { m.material = breedMat(bi); if (B.points) m.geometry = pointsGeo(m.geometry, B.m); } });
-  const inner = new THREE.Group(); inner.add(o); inner.scale.setScalar(B.h / nativeH[B.m]);
-  const g = new THREE.Group(); g.add(inner); g.add(blob(0.5, 0.9));
+  o.traverse(m => { if (m.isSkinnedMesh) { m.material = genesMat(g); if (/^(p|bi|van):/.test(g.p || '')) m.geometry = patternGeo(m.geometry, g.m, g.p); if (t.includes('notail') || t.includes('bob')) m.geometry = tailCut(m, g.m + '|' + (g.p || ''), t.includes('bob')); } });
+  const inner = new THREE.Group(); inner.add(o); inner.scale.setScalar(g.h / nativeH[g.m]);
+  if (t.includes('short')) inner.position.y = -g.h * 0.16; if (t.includes('long')) inner.position.y = g.h * 0.06;
+  const grp = new THREE.Group(); grp.add(inner); grp.add(blob(0.5, 0.9));
   const mixer = new THREE.AnimationMixer(o), acts = {};
   src.animations.forEach(a => acts[a.name] = mixer.clipAction(a));
-  const c = { obj: g, inner, mixer, acts, cur: null, breed: bi, still: !!B.still, head: o.getObjectByName('head'), headScale: 1 };
+  const tw = []; // [bone, kind, value]
+  const bone = n => o.getObjectByName(n);
+  if (t.includes('fold')) ['ear.L_01', 'ear.R_01'].forEach(n => bone(n) && tw.push([bone(n), 'rot', Q_FOLD]));
+  if (t.includes('curl')) ['ear.L_01', 'ear.R_01'].forEach(n => bone(n) && tw.push([bone(n), 'rot', Q_CURL]));
+  if (t.includes('short')) ['frontUpr.L', 'frontUpr.R', 'rearUpr.L', 'rearUpr.R'].forEach(n => bone(n) && tw.push([bone(n), 'scale', 0.6]));
+  if (t.includes('long')) ['frontUpr.L', 'frontUpr.R', 'rearUpr.L', 'rearUpr.R'].forEach(n => bone(n) && tw.push([bone(n), 'scale', 1.14]));
+  if (t.includes('flat')) bone('head') && tw.push([bone('head'), 'scale', 1.08]);
+  const head = bone('head');
+  const base = new Map(); [...tw.map(w => w[0]), head].filter(Boolean).forEach(b => base.set(b, { q: b.quaternion.clone(), s: b.scale.clone() }));
+  const c = { obj: grp, inner, mixer, acts, cur: null, genes: g, still: false, head, headScale: 1 };
   c.play = (n, fade = 0.3) => { if (c.cur === n) return; const nx = acts[n]; if (!nx) return; nx.reset().play(); if (c.cur) acts[c.cur].crossFadeTo(nx, fade, false); c.cur = n; };
-  const headBase = c.head ? c.head.scale.clone() : null;
-  c.update = dt => { mixer.update(dt); if (c.head && c.headScale !== 1) c.head.scale.copy(headBase).multiplyScalar(c.headScale); };
-  c.play('idle', 0);
+  c.update = dt => {
+    for (const [b, v] of base) { b.quaternion.copy(v.q); b.scale.copy(v.s); }
+    mixer.update(dt);
+    for (const [b, kind, v] of tw) { if (kind === 'rot') b.quaternion.multiply(v); else b.scale.multiplyScalar(v); }
+    if (head && c.headScale !== 1) head.scale.multiplyScalar(c.headScale);
+  };
+  c.play('idle', 0); c.update(0);
   return c;
 }
+
 // move a cat toward a spot; returns true when it has arrived
 function walkTo(c, tx, tz, speed, dt) {
   const o = c.obj, dx = tx - o.position.x, dz = tz - o.position.z, d = Math.hypot(dx, dz);
@@ -535,11 +631,11 @@ const MAX_CATS = 8;
 let visDist = 26;
 function spawnCat(i, x, z) {
   if (townCats.length >= MAX_CATS) return;
-  const c = makeCat(TOWN_BREEDS[i % TOWN_BREEDS.length]); c.obj.position.set(x, 0.06, z); c.obj.scale.setScalar(0.92 + (i % 3) * 0.06); scene.add(c.obj);
+  const bi = TOWN_BREEDS[i % TOWN_BREEDS.length], c = makeCat(bi); c.breedName = BREEDS[bi].name; c.obj.position.set(x, 0.06, z); c.obj.scale.setScalar(0.92 + (i % 3) * 0.06); scene.add(c.obj);
   const [name, line] = CAT_NAMES[i % CAT_NAMES.length]; c.name = name; c.line = line; c.lazy = c.still || i % 5 === 3;
   c.tx = x; c.tz = z; c.wait = Math.random() * 3; c.cd = 0; c.busy = 0;
   const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 0.9), hitMat), 0, 0.3, 0); c.obj.add(hit);
-  c.tag = bubble(name + ' the ' + BREEDS[c.breed].name, 0.6); c.tag.position.y = 0.85; c.obj.add(c.tag);
+  c.tag = bubble(name + ' the ' + c.breedName, 0.6); c.tag.position.y = 0.85; c.obj.add(c.tag);
   pickable(hit, () => petCat(c));
   if (c.lazy) c.play(c.still ? 'idle' : 'sleep', 0);
   townCats.push(c);
@@ -547,14 +643,14 @@ function spawnCat(i, x, z) {
 function petCat(c) {
   sfx.meow(1.0 + Math.random() * 0.4); sfx.purr();
   c.busy = 3; c.play('act-cute');
-  if (c.cd <= 0) { c.cd = 12; gain(1, 2, c.name + ': ' + c.line + ' +1'); } else say(c.name + ': ' + c.line);
+  if (c.cd <= 0) { c.cd = 10; gain(2, 2, c.name + ': ' + c.line + ' +2'); } else say(c.name + ': ' + c.line);
 }
 // house cats live in the Cat House from the start
 spawnCat(0, 14.5, 2.2); spawnCat(1, 19.5, 1.5); spawnCat(4, 12.2, -1.5);
 
 // ---------- photo-real napping kittens (sitting models) ----------
 const sitBase = (() => { let m; A.kitSit.scene.traverse(o => { if (o.isMesh && !m) m = o.material; }); return m; })();
-const sitMats = [sitBase, ...[R.ginger, R.cream, R.midnight, R.white].map(r => { const m = sitBase.clone(); m.map = recolor(sitBase.map.image, r); return m; })];
+const sitMats = [sitBase, ...[C.ginger, C.cream, C.black, C.white].map(r => { const m = sitBase.clone(); m.map = recolor(sitBase.map.image, r); return m; })];
 const nappers = [];
 function napper(parent, x, y, z, rot, matI, size = 0.3) {
   const k = prop(A.kitSit, size); k.traverse(o => { if (o.isMesh) o.material = sitMats[matI % sitMats.length]; });
@@ -581,22 +677,29 @@ const nursery = new THREE.Group(); scene.add(nursery);
   const d = prop(A.duck, 0.2); d.position.set(-8, 0.03, 1); nursery.add(d);
   for (const [x, z] of [[-5.2, -0.2], [-6.0, -0.2]]) { const bw = at(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 0.07, 28, 1, true), STEEL), x, 0.05, z); nursery.add(bw); nursery.add(at(cyl(0.11, 0.11, 0.01, foodMats.tuna, 20), x, 0.06, z)); }
 }
+{ const nest = new THREE.Group(); nest.position.set(-12.2, 0.02, 3); nursery.add(nest); const bk = prop(A.basket, 1.3); nest.add(bk); nest.add(at(cyl(0.48, 0.48, 0.1, M(0xff9ec4, 0.9), 28), 0, 0.15, 0));
+  const heart = new THREE.Shape(); heart.moveTo(0, -0.12); heart.bezierCurveTo(-0.2, 0.02, -0.12, 0.16, 0, 0.07); heart.bezierCurveTo(0.12, 0.16, 0.2, 0.02, 0, -0.12);
+  const hm = new THREE.Mesh(new THREE.ExtrudeGeometry(heart, { depth: 0.04, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xff4d8d, emissive: 0xff2a6a, emissiveIntensity: 0.6 })); hm.position.set(0, 0.85, 0); nest.add(hm); nest.userData.heart = hm; window.__nest = nest;
+  const tg = bubble('Breeding Nest', 0.9); tg.position.set(0, 1.25, 0); tg.rotation.y = Math.PI / 2; nest.add(tg);
+  const hit = at(new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 1.3), hitMat), 0, 0.5, 0); nest.add(hit); pickable(hit, () => openPage('book')); }
 napper(nursery, -12.6, 0.12, 0, 1, 2, 0.28); napper(nursery, -6, 0.12, 6.2, -2.4, 3, 0.26);
 const nurserySign = bubble('Kitten Nursery', 0.9); nurserySign.position.set(-4, 1.2, 3); scene.add(nurserySign);
-const adoptSign = bubble('Adopt a kitten: 25 fish', 1.1); adoptSign.position.set(-13.2, 0.9, 3); adoptSign.rotation.y = Math.PI / 2; scene.add(adoptSign);
-{ const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 1.2), hitMat), -13.2, 0.9, 3); scene.add(hit); pickable(hit, () => adoptKitten()); }
+const adoptSign = bubble('Breed Book: adopt and make kittens', 1.2); adoptSign.position.set(-13.2, 0.9, 3); adoptSign.rotation.y = Math.PI / 2; scene.add(adoptSign);
+{ const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.6, 1.2), hitMat), -13.2, 0.9, 3); scene.add(hit); pickable(hit, () => openPage('book')); }
 
 const KIT_NAMES = ['Pip', 'Mittens', 'Noodle', 'Pumpkin', 'Luna', 'Oreo', 'Peanut', 'Snowball', 'Ziggy', 'Bean', 'Tofu', 'Cleo', 'Sprinkles', 'Maple', 'Bubbles', 'Fig'];
 const KIT_BREEDS = [7, 6, 10, 1, 13, 9, 12, 4, 11, 8, 5, 2, 0, 3];
 if (!S.kittens) S.kittens = KIT_NAMES.slice(0, 8).map((n, i) => ({ name: n, breed: KIT_BREEDS[i], lvl: 1, xp: 0, fedAt: Date.now() - (38 + i * 3) * 60000, follow: false }));
-const TRICKS = [{ name: 'Be cute', lvl: 1 }, { name: 'Spin', lvl: 2 }, { name: 'Jump', lvl: 3 }, { name: 'Roll over', lvl: 4 }, { name: 'High five', lvl: 5 }];
+const TRICKS = [{ name: 'Be cute', lvl: 1 }, { name: 'Spin', lvl: 2 }, { name: 'Jump', lvl: 3 }, { name: 'Roll over', lvl: 4 }, { name: 'High five', lvl: 5 }, { name: 'Sing', lvl: 1 }];
 const kScale = d => 0.42 + 0.07 * (d.lvl - 1);
 const tummy = d => Math.max(0, Math.min(100, 100 - (Date.now() - d.fedAt) / 60000 * 2));
 const kXpNeed = d => 8 + d.lvl * 6;
 const kittens = [];
 let curKitten = null;
+const kname = d => d.label || BREEDS[d.breed].name;
+const MAX_KITTENS = 14;
 function spawnKitten(d, i) {
-  const c = makeCat(d.breed); c.obj.scale.setScalar(kScale(d)); c.headScale = 1.38 - 0.05 * (d.lvl - 1);
+  const c = makeCat(d.genes || d.breed); c.obj.scale.setScalar(kScale(d)); c.headScale = 1.38 - 0.05 * (d.lvl - 1);
   const x = NX0 + 1 + Math.random() * (NX1 - NX0 - 2), z = NZ0 + 1 + Math.random() * (NZ1 - NZ0 - 2);
   c.obj.position.set(x, 0.03, z); c.obj.rotation.y = Math.random() * 6; scene.add(c.obj);
   const k = { d, c, i, tx: x, tz: z, wait: Math.random() * 4, trick: null, cd: 0, tagState: '' };
@@ -612,12 +715,42 @@ function setKittenTag(k) {
 }
 function kittenGrowth(k) { k.c.obj.scale.setScalar(kScale(k.d)); k.c.headScale = 1.38 - 0.05 * (k.d.lvl - 1); k.tagState = ''; setKittenTag(k); }
 S.kittens.forEach((d, i) => spawnKitten(d, i));
-function adoptKitten() {
-  if (S.kittens.length >= 12) { say('The nursery is full! Twelve kittens is a lot of kittens.'); return; }
+// ---------- Breed Book: collect breeds, adopt, and make new kittens ----------
+if (!S.found) S.found = [];
+const unlocked = i => { const u = BREEDS[i].unlock; return !!(u.start || (u.lvl && S.level >= u.lvl) || S.found.includes(BREEDS[i].name)); };
+const KIT_MORE = ['Ziggy', 'Bean', 'Tofu', 'Cleo', 'Sprinkles', 'Maple', 'Bubbles', 'Fig', 'Waffles', 'Nugget', 'Pixel', 'Clover', 'Mochi', 'Socks', 'Pudding', 'Twix', 'Sushi', 'Jellybean', 'Marshmallow', 'Biscotti'];
+function newKitten(extra) {
+  const used = new Set(S.kittens.map(k => k.name)), pool = [...KIT_NAMES, ...KIT_MORE].filter(n => !used.has(n));
+  return Object.assign({ name: pool[0] || 'Kitty ' + (S.kittens.length + 1), lvl: 1, xp: 0, fedAt: Date.now() - 20 * 60000, follow: false }, extra);
+}
+function adoptKitten(bi) {
+  if (bi == null || !unlocked(bi)) { say('Pick a breed in the Breed Book first!'); return; }
+  if (S.kittens.length >= MAX_KITTENS) { sfx.nope(); say('The nursery is full! That is a LOT of kittens.'); return; }
   if (S.coins < 25) { sfx.nope(); say('Adopting a kitten costs 25 fish coins.'); return; }
-  S.coins -= 25; const i = S.kittens.length;
-  const d = { name: KIT_NAMES[i % KIT_NAMES.length], breed: KIT_BREEDS[i % KIT_BREEDS.length], lvl: 1, xp: 0, fedAt: Date.now() - 30 * 60000, follow: false };
-  S.kittens.push(d); spawnKitten(d, i); sfx.levelup(); toast('You adopted ' + d.name + '!', 'A ' + BREEDS[d.breed].name + ' kitten. Feed and train them!'); gain(0, 5, ''); save();
+  S.coins -= 25; const d = newKitten({ breed: bi });
+  S.kittens.push(d); spawnKitten(d, S.kittens.length - 1); sfx.levelup(); toast('You adopted ' + d.name + '!', 'A ' + kname(d) + ' kitten. Find them in the nursery!'); gain(0, 5, ''); save();
+}
+const sameSet = (x, y) => x.length === y.length && x.every(v => y.includes(v));
+function breedKitten(mom, dad) {
+  if (mom == null || dad == null) { sfx.nope(); say('Pick a Mom and a Dad first!'); return; }
+  if (S.kittens.length >= MAX_KITTENS) { sfx.nope(); say('The nursery is full! That is a LOT of kittens.'); return; }
+  if (S.coins < 15) { sfx.nope(); say('Making a kitten costs 15 fish coins.'); return; }
+  S.coins -= 15;
+  const a = BREEDS[mom], b = BREEDS[dad]; let d, discovered = null;
+  if (mom === dad) d = newKitten({ breed: mom });
+  else {
+    const hit = BREEDS.findIndex(x => x.unlock.cross && sameSet(x.unlock.cross, [a.name, b.name]));
+    if (hit >= 0) { d = newKitten({ breed: hit }); if (!S.found.includes(BREEDS[hit].name)) { S.found.push(BREEDS[hit].name); discovered = BREEDS[hit].name; } }
+    else {
+      const pick = (x, y) => Math.random() < 0.5 ? x : y, ga = a.g, gb = b.g;
+      const genes = { m: pick(ga.m, gb.m), c: pick(ga.c, gb.c), p: pick(ga.p, gb.p), t: [...new Set([...ga.t, ...gb.t])].filter(() => Math.random() < 0.5), h: (ga.h + gb.h) / 2 };
+      d = newKitten({ genes, label: a.name + ' and ' + b.name + ' mix' });
+    }
+  }
+  S.kittens.push(d); spawnKitten(d, S.kittens.length - 1); sfx.levelup();
+  if (discovered) { toast('NEW BREED: ' + discovered + '!', d.name + ' is your first ' + discovered + ' kitten!'); gain(0, 15, ''); }
+  else toast(d.name + ' was born!', 'A ' + kname(d) + ' kitten. Find them in the nursery!');
+  gain(0, 6, ''); save();
 }
 function feedKitten(k) {
   if (tummy(k.d) > 90) { say(k.d.name + ' is already full!'); return; }
@@ -732,10 +865,10 @@ function spawnFishCoin() {
   let x = Math.cos(a) * r, z = Math.sin(a) * r; if (x > 9 && x < 29 && Math.abs(z) < 7) x -= 20;
   const g = makeFishCoin(); g.position.set(x, 0.4, z); scene.add(g);
   const fc = { obj: g }; fishCoins.push(fc);
-  pickable(g, () => { scene.remove(g); fishCoins.splice(fishCoins.indexOf(fc), 1); gain(3, 1, '+3 fish coins'); });
+  pickable(g, () => { scene.remove(g); fishCoins.splice(fishCoins.indexOf(fc), 1); gain(5, 1, '+5 fish coins'); });
 }
-for (let i = 0; i < 7; i++) spawnFishCoin();
-setInterval(() => { if (fishCoins.length < 9) spawnFishCoin(); }, 15000);
+for (let i = 0; i < 12; i++) spawnFishCoin();
+setInterval(() => { if (fishCoins.length < 14) spawnFishCoin(); }, 7000);
 
 // ---------- progress ----------
 function gain(coins, xp, msg) {
@@ -747,6 +880,7 @@ function gain(coins, xp, msg) {
       S.xp -= xpNeed(S.level); S.level++;
       const unlocks = PIECES.filter(p => p.lvl === S.level).map(p => p.name); const t = TOOLS.find(t => t.lvl === S.level);
       if (t) unlocks.unshift(t.name + ' (' + t.note + ')');
+      const nb = BREEDS.filter(b => b.unlock.lvl === S.level).length; if (nb) unlocks.push(nb + ' new breeds in the Breed Book');
       setTimeout(() => { sfx.levelup(); toast('LEVEL ' + S.level + '!', unlocks.length ? 'New: ' + unlocks.join(', ') : 'You are getting stronger!'); updatePaws(); }, 300);
     }
   }
@@ -764,7 +898,8 @@ function paintHud(ctx) {
   roundRect(ctx, 24, 78, 464, 30, 15, '#eadcf5');
   const pct = S.level >= 10 ? 1 : S.xp / xpNeed(S.level); if (pct > 0) roundRect(ctx, 24, 78, Math.max(30, 464 * pct), 30, 15, '#ff7eb6');
   ctx.fillStyle = '#3a1d55'; ctx.font = `500 34px ${FONT}`; ctx.textAlign = 'left';
-  ctx.fillText(tool().name + (S.hasKey && !S.doorOpen ? '  + secret key' : '') + (S.level >= 10 ? '  + crown' : ''), 24, 160);
+  ctx.fillText(tool().name + (S.hasKey && !S.doorOpen ? '  + key' : ''), 24, 160);
+  let tl = ''; try { tl = timeLeftText(); } catch (e) {} if (tl) { ctx.textAlign = 'right'; ctx.fillStyle = tl.startsWith('0:') ? '#c23a5a' : '#5b2a86'; ctx.font = `700 34px ${FONT}`; ctx.fillText(tl, 490, 160); }
 }
 function drawHud() { paintHud(hud.userData.ctx); hud.userData.tex.needsUpdate = true; paintHud(hdx); }
 document.fonts?.ready.then(() => drawHud());
@@ -820,23 +955,79 @@ function drawMusic() {
   ctx.fillStyle = '#cbb8e6'; ctx.font = `500 24px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Songs play from the artists\' official YouTube videos', 650, 950);
   menu.userData.tex.needsUpdate = true;
 }
+let bookPage = 0, bookSel = null, bookMom = null, bookDad = null, preview = null;
+const TRAIT = { fold: 'folded ears', curl: 'curled-back ears', short: 'short legs', long: 'long legs', notail: 'no tail', bob: 'bobtail', flat: 'round face' };
+function traits(g) { const f = { coon: 'Long fur', short: 'Short fur', sphynx: 'No fur', sphynx2: 'No fur' }[g.m]; const p = g.p || '';
+  const pat = p.startsWith('p:') ? 'color points' : p === 'sp' ? 'spots' : p.startsWith('pt:') ? 'patches' : p.startsWith('bi:') ? 'white socks and chest' : p.startsWith('van:') ? 'colored head and tail' : p === 'sl' ? 'solid color' : g.m.startsWith('sphynx') ? '' : 'tabby stripes';
+  return [f, pat, ...g.t.map(x => TRAIT[x])].filter(Boolean).join(', '); }
+const swatch = g => { const r = g.c ? C[g.c][1] : (g.m === 'coon' ? [150, 110, 70] : g.m.startsWith('sphynx') ? [225, 180, 170] : [120, 110, 100]); return `rgb(${r.join(',')})`; };
+function showPreview(i) {
+  if (preview) { scene.remove(preview.obj); preview = null; }
+  if (i == null || !menu.visible) return;
+  preview = makeCat(i); preview.play('act-cute');
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(menu.quaternion);
+  preview.obj.position.copy(menu.position).addScaledVector(right, 1.3 * PS * 0.5 + 0.32); preview.obj.position.y -= 0.32; preview.obj.scale.setScalar(0.7);
+  const ped = at(cyl(0.26, 0.28, 0.05, M(0xffd6e8, 0.6), 32), 0, -0.03, 0); preview.obj.add(ped);
+  scene.add(preview.obj);
+}
+function drawBook() {
+  const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
+  roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(58,32,96,0.97)');
+  const total = BREEDS.length, have = BREEDS.filter((_, i) => unlocked(i)).length, per = 20, pages = Math.ceil(total / per);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 56px ${FONT}`; ctx.fillText('Breed Book', 40, 58);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.font = `700 36px ${FONT}`; ctx.fillText(have + ' of ' + total + ' breeds   ' + S.coins + ' fish', 1260, 58);
+  for (let k = 0; k < per; k++) {
+    const i = bookPage * per + k; if (i >= total) break;
+    const b = BREEDS[i], x = 30 + (k % 5) * 250, y = 110 + Math.floor(k / 5) * 128, on = unlocked(i);
+    roundRect(ctx, x, y, 238, 116, 24, !on ? '#6d5a86' : i === bookSel ? '#ffd23f' : '#ffffff');
+    ctx.textAlign = 'center';
+    if (on) {
+      ctx.fillStyle = swatch(b.g); ctx.beginPath(); ctx.arc(x + 28, y + 30, 14, 0, 7); ctx.fill(); ctx.strokeStyle = '#0003'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#3a1d55'; let fs = 30; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(b.name).width > 220 && fs > 18) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; }
+      ctx.fillText(b.name, x + 119, y + 66);
+      const tags = [i === bookMom ? 'Mom' : '', i === bookDad ? 'Dad' : ''].filter(Boolean).join(' + ');
+      if (tags) { ctx.fillStyle = '#ff4d8d'; ctx.font = `700 22px ${FONT}`; ctx.fillText(tags, x + 119, y + 98); }
+      menuButtons.push({ x, y, w: 238, h: 116, fn: () => { bookSel = i; drawMenu(); showPreview(i); say(b.name + ': ' + traits(b.g)); } });
+    } else {
+      ctx.fillStyle = '#cfc4dd'; ctx.font = `700 40px ${FONT}`; ctx.fillText('?', x + 119, y + 42);
+      const u = b.unlock, hint = u.lvl ? 'Level ' + u.lvl : u.cross ? (u.cross.every(n => unlocked(breedIdx(n))) ? 'Mix ' + u.cross[0] + ' + ' + u.cross[1] : 'Secret mix') : '';
+      let fs = 22; ctx.font = `500 ${fs}px ${FONT}`; while (ctx.measureText(hint).width > 224 && fs > 14) { fs -= 1; ctx.font = `500 ${fs}px ${FONT}`; } ctx.fillText(hint, x + 119, y + 88);
+    }
+  }
+  const btn = (t, x, y, w, col, fn) => { roundRect(ctx, x, y, w, 84, 42, col); ctx.fillStyle = '#3a1d55'; ctx.textAlign = 'center'; let fs = 32; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(t).width > w - 20 && fs > 18) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; } ctx.fillText(t, x + w / 2, y + 44); menuButtons.push({ x, y, w, h: 84, fn }); };
+  btn('Prev', 30, 630, 180, '#cfc4dd', () => { bookPage = (bookPage - 1 + pages) % pages; drawMenu(); });
+  ctx.fillStyle = '#fff'; ctx.font = `700 30px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Page ' + (bookPage + 1) + ' of ' + pages, 650, 672);
+  btn('Next', 1090, 630, 180, '#cfc4dd', () => { bookPage = (bookPage + 1) % pages; drawMenu(); });
+  ctx.fillStyle = '#ffd6e8'; ctx.font = `500 30px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText(bookSel != null ? BREEDS[bookSel].name + ': ' + traits(BREEDS[bookSel].g) : 'Tap a breed to see it', 650, 750);
+  const sel = bookSel;
+  btn('Set as Mom', 30, 790, 240, '#ffb3d1', () => { if (sel == null) return; bookMom = sel; drawMenu(); });
+  btn('Set as Dad', 280, 790, 240, '#b3dcff', () => { if (sel == null) return; bookDad = sel; drawMenu(); });
+  btn('Adopt (25 fish)', 530, 790, 240, '#ffffff', () => { adoptKitten(sel); drawMenu(); });
+  btn('Make kitten (15)', 780, 790, 250, '#8be38b', () => { breedKitten(bookMom, bookDad); drawMenu(); });
+  btn('Close', 1040, 790, 230, '#ff7eb6', () => { menu.visible = false; mode = 'play'; showPreview(null); });
+  ctx.fillStyle = '#fff'; ctx.font = `500 30px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText('Mom: ' + (bookMom != null ? BREEDS[bookMom].name : '?') + '      Dad: ' + (bookDad != null ? BREEDS[bookDad].name : '?'), 650, 920);
+  menu.userData.tex.needsUpdate = true;
+}
 function drawKitten() {
   const k = curKitten; if (!k) { page = 'build'; return drawMenu(); }
   const d = k.d, ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
   roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(58,32,96,0.96)');
   ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 68px ${FONT}`; ctx.fillText(d.name, 50, 72);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.font = `700 44px ${FONT}`; ctx.fillText('Level ' + d.lvl + (d.lvl >= 5 ? ' superstar' : ''), 1250, 72);
-  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd6e8'; ctx.font = `500 36px ${FONT}`; ctx.fillText(BREEDS[d.breed].name + ' kitten', 50, 135);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd6e8'; ctx.font = `500 36px ${FONT}`; ctx.fillText(kname(d) + ' kitten', 50, 135);
   const bar = (label, y, pct, col) => { ctx.fillStyle = '#fff'; ctx.font = `700 36px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(label, 50, y + 22); roundRect(ctx, 270, y, 980, 44, 22, '#5d4a80'); if (pct > 0) roundRect(ctx, 270, y, Math.max(44, 980 * pct), 44, 22, col); };
   const tm = tummy(d); bar('Tummy', 185, tm / 100, tm < 25 ? '#ff6b6b' : '#ffb347'); bar('Training', 250, d.lvl >= 5 ? 1 : d.xp / kXpNeed(d), '#ff7eb6');
   ctx.fillStyle = '#fff'; ctx.font = `700 38px ${FONT}`; ctx.fillText('Train a trick:', 50, 345);
   TRICKS.forEach((t, i) => {
-    const x = 40 + i * 246, y = 380, locked = d.lvl < t.lvl;
-    roundRect(ctx, x, y, 232, 120, 30, locked ? '#7a6890' : '#ffffff'); ctx.textAlign = 'center'; ctx.fillStyle = locked ? '#cfc4dd' : '#3a1d55';
-    ctx.font = `700 36px ${FONT}`; ctx.fillText(t.name, x + 116, y + 48); ctx.font = `500 28px ${FONT}`; ctx.fillText(locked ? 'Level ' + t.lvl : 'Train', x + 116, y + 88);
-    menuButtons.push({ x, y, w: 232, h: 120, fn: () => { trainKitten(k, t); drawMenu(); } });
+    const x = 30 + i * 207, y = 380, locked = d.lvl < t.lvl;
+    roundRect(ctx, x, y, 196, 120, 30, locked ? '#7a6890' : '#ffffff'); ctx.textAlign = 'center'; ctx.fillStyle = locked ? '#cfc4dd' : '#3a1d55';
+    ctx.font = `700 32px ${FONT}`; ctx.fillText(t.name, x + 98, y + 48); ctx.font = `500 26px ${FONT}`; ctx.fillText(locked ? 'Level ' + t.lvl : 'Train', x + 98, y + 88);
+    menuButtons.push({ x, y, w: 196, h: 120, fn: () => { trainKitten(k, t); drawMenu(); } });
   });
   [['Feed (1 fish)', '#8be38b', () => { feedKitten(k); drawMenu(); }],
+   ['New name', '#ffd23f', () => { const pool = [...KIT_NAMES, ...KIT_MORE, 'Sparkle', 'Whiskers', 'Shadow', 'Ginger', 'Buttons', 'Coco', 'Smokey', 'Honey', 'Stardust', 'Princess', 'Ninja', 'Rocket', 'Cupcake', 'Zombie', 'Biscuit', 'Muffin', 'Pancake', 'Glitter', 'Dragon', 'Sunny'].filter(n => n === d.name || !S.kittens.some(o => o.name === n)); d.name = pool[(pool.indexOf(d.name) + 1) % pool.length]; k.tagState = ''; setKittenTag(k); save(); drawMenu(); }],
    [d.follow ? 'Stay in nursery' : 'Follow me', '#7ad3ff', () => { d.follow = !d.follow; save(); say(d.follow ? d.name + ' will follow you!' : d.name + ' will go back to the nursery.'); drawMenu(); }],
    ['Close', '#ff7eb6', () => { menu.visible = false; mode = 'play'; }]].forEach(([t, col, fn], i) => {
     const x = 40 + i * 412, y = 560; roundRect(ctx, x, y, 392, 110, 55, col); ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(t, x + 196, y + 57); menuButtons.push({ x, y, w: 392, h: 110, fn });
@@ -847,6 +1038,8 @@ function drawKitten() {
   menu.userData.tex.needsUpdate = true;
 }
 function drawMenu() {
+  if (page !== 'book') showPreview(null);
+  if (page === 'book') return drawBook();
   if (page === 'kitten') return drawKitten();
   if (page === 'music') return drawMusic();
   const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
@@ -868,7 +1061,7 @@ function drawMenu() {
      ['Jukebox', '#7ad3ff', () => { page = 'music'; drawMenu(); }],
      ['Fur: ' + FUR[S.fur].name, '#ff7eb6', () => { S.fur = (S.fur + 1) % FUR.length; updatePaws(); save(); drawMenu(); }],
      ['Close', '#ffffff', () => { menu.visible = false; mode = 'play'; }]],
-    [[WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
+    [['Breed Book', '#ffd23f', () => { page = 'book'; drawMenu(); }], [WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
      ['Game music ' + (S.music ? 'on' : 'off'), '#ffffff', () => { S.music = !S.music; setGameMusic(); save(); drawMenu(); }]],
   ];
   rows.forEach((row, r) => row.forEach(([t, c, fn], i) => {
@@ -881,7 +1074,7 @@ function drawMenu() {
 menu.userData.uiHit = uv => { const x = uv.x * 1300, y = (1 - uv.y) * 980; const b = menuButtons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (b) { sfx.ding(); b.fn(); } };
 function openPage(pg) { page = pg; if (menu.visible) { drawMenu(); return; } toggleMenu(true); }
 function toggleMenu(keepPage) {
-  if (menu.visible) { menu.visible = false; mode = 'play'; return; }
+  if (menu.visible) { menu.visible = false; mode = 'play'; showPreview(null); return; }
   if (keepPage !== true) page = 'build';
   mode = 'play'; selected = null; ghost.visible = false; drawMenu();
   const p = new THREE.Vector3(), q = new THREE.Quaternion(); camera.getWorldPosition(p); camera.getWorldQuaternion(q);
@@ -910,7 +1103,8 @@ function tryBuild(point) {
 // ---------- paws (controllers) ----------
 function furTexture(hex) {
   const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-  x.fillStyle = hex; x.fillRect(0, 0, 256, 256);
+  if (hex === 'calico') { x.fillStyle = '#fbf6ee'; x.fillRect(0, 0, 256, 256); [['#d9772f', 7], ['#2b2522', 5]].forEach(([col, n]) => { x.fillStyle = col; for (let i = 0; i < n; i++) { x.beginPath(); x.ellipse(Math.random() * 256, Math.random() * 256, 30 + Math.random() * 40, 20 + Math.random() * 30, Math.random() * 3, 0, 7); x.fill(); } }); }
+  else { x.fillStyle = hex; x.fillRect(0, 0, 256, 256); }
   for (let i = 0; i < 2600; i++) { const px = Math.random() * 256, py = Math.random() * 256, l = 6 + Math.random() * 12, a = Math.random() * 0.6 - 0.3; x.strokeStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.sin(a) * l, py + Math.cos(a) * l); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = SRGB; return t;
 }
@@ -1000,15 +1194,83 @@ addEventListener('pointermove', e => {
 });
 addEventListener('pointerup', () => { if (drag && drag.moved < 6) { raycaster.setFromCamera(mouse, camera); raycaster.far = 40; interact(raycaster); } drag = null; });
 
+// ---------- play timer and parent settings ----------
+const PKEY = 'cattown_parent', CKEY = 'cattown_clock';
+const P = { pin: null, mins: 15, nap: 60 }, T = { used: 0, lockUntil: 0, day: '', today: 0 };
+try { Object.assign(P, JSON.parse(localStorage.getItem(PKEY)) || {}); } catch (e) {}
+try { Object.assign(T, JSON.parse(localStorage.getItem(CKEY)) || {}); } catch (e) {}
+const saveP = () => { try { localStorage.setItem(PKEY, JSON.stringify(P)); } catch (e) {} };
+const saveT = () => { try { localStorage.setItem(CKEY, JSON.stringify(T)); } catch (e) {} };
+const todayStr = () => new Date().toDateString();
+const isLocked = () => T.lockUntil > Date.now();
+const remaining = () => P.mins > 0 ? Math.max(0, P.mins * 60 - T.used) : Infinity;
+const nextMidnight = () => { const d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); };
+let playing = false, warned5 = false, warned1 = false, ending = false, tSave = 0;
+function timeLeftText() { const r = remaining(); if (r === Infinity) return ''; const m = Math.floor(r / 60), sec = Math.floor(r % 60); return m + ':' + String(sec).padStart(2, '0') + ' left'; }
+function tickTimer(dt) {
+  if (!playing || ending) return;
+  if (T.day !== todayStr()) { T.day = todayStr(); T.today = 0; }
+  T.used += dt; T.today += dt; tSave += dt;
+  if (tSave > 1) { tSave = 0; saveT(); drawHud(); }
+  const r = remaining(); if (r === Infinity) return;
+  if (r <= 300 && !warned5) { warned5 = true; toast('5 minutes left, Alice!', 'Time to say goodbye to the kittens soon.'); sfx.meow(0.9); }
+  if (r <= 60 && !warned1) { warned1 = true; toast('1 minute left!', 'The cats are getting sleepy...'); sfx.meow(0.8); }
+  if (r <= 0) timesUp();
+}
+function timesUp() {
+  ending = true; toast("Time's up, Alice!", 'The cats are taking a nap. See you soon!'); sfx.levelup();
+  T.used = 0; T.lockUntil = P.nap === 'tomorrow' ? nextMidnight() : Date.now() + Number(P.nap) * 60000; saveT(); save();
+  setTimeout(() => { const ses = renderer.xr.getSession(); if (ses) ses.end(); stopSong(); playing = false; ending = false; warned5 = warned1 = false; showTitle(); }, 5000);
+}
+const titleEl = document.getElementById('title'), lockTxt = document.getElementById('locktxt');
+function showTitle() {
+  titleEl.style.display = 'flex';
+  if (isLocked()) { const t = new Date(T.lockUntil), tmw = t.toDateString() !== new Date().toDateString();
+    lockTxt.textContent = 'The cats are napping. Come back at ' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (tmw ? ' tomorrow' : '') + '.'; playBtn.disabled = true; playBtn.textContent = 'Napping...'; }
+  else { lockTxt.textContent = P.pin ? (P.mins > 0 ? 'Play time: ' + P.mins + ' minutes' : '') : 'A grown-up needs to set up Cat Town first.'; playBtn.disabled = false; playBtn.textContent = 'Play'; }
+}
+setInterval(() => { if (titleEl.style.display !== 'none' && T.lockUntil && !isLocked()) { T.lockUntil = 0; saveT(); showTitle(); } }, 10000);
+function canPlay() { if (!P.pin) { openParent(); return false; } if (isLocked()) { showTitle(); return false; } return true; }
+function startPlaying() { initAudio(); titleEl.style.display = 'none'; playing = true; if (T.day !== todayStr()) { T.day = todayStr(); T.today = 0; } }
+// parent panel: PIN keypad, then settings
+const parent = document.getElementById('parent'), pmsg = document.getElementById('pmsg'), pinDots = document.getElementById('pinDots');
+let pinBuf = '', pinMode = 'enter', pinFirst = '';
+document.getElementById('keys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'Del', 0, 'OK'].map(k => `<button data-k="${k}">${k}</button>`).join('');
+function drawDots() { pinDots.innerHTML = [0, 1, 2, 3].map(i => `<i class="${i < pinBuf.length ? 'on' : ''}"></i>`).join(''); }
+function openParent() {
+  parent.hidden = false; pinBuf = ''; drawDots(); document.getElementById('setStage').hidden = true; document.getElementById('pinStage').hidden = false;
+  if (!P.pin) { pinMode = 'new1'; pmsg.textContent = 'Create a 4-digit parent PIN. Do not let Alice see it.'; } else { pinMode = 'enter'; pmsg.textContent = 'Enter the parent PIN.'; }
+}
+function openSettings() {
+  document.getElementById('pinStage').hidden = true; document.getElementById('setStage').hidden = false;
+  document.getElementById('pMins').value = String(P.mins); document.getElementById('pNap').value = String(P.nap);
+  pmsg.textContent = isLocked() ? 'Cat Town is napping right now.' : 'Play time left right now: ' + (remaining() === Infinity ? 'no limit' : Math.ceil(remaining() / 60) + ' min');
+  document.getElementById('pToday').textContent = 'Played today: ' + (T.day === todayStr() ? Math.round(T.today / 60) : 0) + ' minutes';
+}
+document.getElementById('keys').onclick = e => {
+  const k = e.target.dataset?.k; if (k == null) return;
+  if (k === 'Del') pinBuf = pinBuf.slice(0, -1); else if (k !== 'OK' && pinBuf.length < 4) pinBuf += k;
+  drawDots(); if (pinBuf.length < 4 && k !== 'OK') return; if (pinBuf.length < 4) return;
+  if (pinMode === 'enter') { if (pinBuf === P.pin) openSettings(); else { pmsg.textContent = 'Wrong PIN. Try again.'; pinBuf = ''; drawDots(); } }
+  else if (pinMode === 'new1') { pinFirst = pinBuf; pinBuf = ''; pinMode = 'new2'; pmsg.textContent = 'Type the same PIN again.'; drawDots(); }
+  else if (pinMode === 'new2') { if (pinBuf === pinFirst) { P.pin = pinBuf; saveP(); openSettings(); pmsg.textContent = 'PIN saved. Now pick the play time.'; } else { pinMode = 'new1'; pinBuf = ''; pmsg.textContent = 'The PINs did not match. Create it again.'; drawDots(); } }
+};
+document.getElementById('pUnlock').onclick = () => { T.lockUntil = 0; T.used = 0; warned5 = warned1 = false; saveT(); pmsg.textContent = 'Unlocked. The timer starts fresh.'; showTitle(); };
+document.getElementById('pChange').onclick = () => { document.getElementById('setStage').hidden = true; document.getElementById('pinStage').hidden = false; pinMode = 'new1'; pinBuf = ''; drawDots(); pmsg.textContent = 'Create a new 4-digit PIN.'; };
+document.getElementById('pSave').onclick = () => { P.mins = Number(document.getElementById('pMins').value); const nv = document.getElementById('pNap').value; P.nap = nv === 'tomorrow' ? 'tomorrow' : Number(nv); saveP(); parent.hidden = true; showTitle(); drawHud(); };
+document.getElementById('pClose').onclick = () => { parent.hidden = true; showTitle(); };
+document.getElementById('parentBtn').onclick = openParent;
+
 // ---------- start ----------
 S.pieces.forEach(r => placePiece(r, false));
 drawHud(); updatePaws();
 const playBtn = document.getElementById('play');
-playBtn.disabled = false; playBtn.textContent = 'Play'; loadTxt.textContent = 'The cats are awake!'; bar.style.width = '100%';
-playBtn.onclick = () => { initAudio(); document.getElementById('title').style.display = 'none'; say('Hi Alice! The kittens in the nursery are hungry!'); };
+loadTxt.textContent = 'The cats are awake!'; bar.style.width = '100%';
+playBtn.onclick = () => { if (!canPlay()) return; startPlaying(); say('Hi Alice! The kittens in the nursery are hungry!'); };
+showTitle();
 document.getElementById('reset').onclick = () => { const r = document.getElementById('reset'); if (r.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); } else { r.dataset.sure = 1; r.textContent = 'Tap again to erase your town'; } };
 const vrb = VRButton.createButton(renderer); document.body.appendChild(vrb);
-renderer.xr.addEventListener('sessionstart', () => { initAudio(); ytBox.style.display = 'none'; document.getElementById('title').style.display = 'none'; document.getElementById('help').style.display = 'none'; camera.position.set(0, 0, 0); toast('Welcome, Alice!', 'Pat the floor with your paws to walk. Trigger = do things.'); });
+renderer.xr.addEventListener('sessionstart', () => { if (!P.pin || isLocked()) { renderer.xr.getSession()?.end(); showTitle(); if (!P.pin) openParent(); return; } startPlaying(); ytBox.style.display = 'none'; document.getElementById('title').style.display = 'none'; document.getElementById('help').style.display = 'none'; camera.position.set(0, 0, 0); toast('Welcome to Cat Super Ultra Fun Town!', 'Pat the floor with your paws to walk, Alice!'); });
 renderer.xr.addEventListener('sessionend', () => { if (ytIdx >= 0) ytBox.style.display = 'block'; camera.position.set(0, 1.25, 0); document.getElementById('help').style.display = ''; });
 
 // ---------- loop ----------
@@ -1016,6 +1278,7 @@ let fpsAcc = 0, fpsN = 0;
 const clock = new THREE.Clock(); const fwd = new THREE.Vector3(), right = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime, inXR = renderer.xr.isPresenting;
+  { const now = performance.now(); tickTimer(Math.min(2, (now - (window.__lastReal || now)) / 1000)); window.__lastReal = now; }
   hud.visible = inXR; crown.visible = inXR && S.level >= 10;
   camera.getWorldPosition(camWorld); const me = camWorld.clone();
 
@@ -1101,6 +1364,7 @@ renderer.setAnimationLoop(() => {
       else if (n === 'Jump') o.position.y = 0.03 + Math.sin(p * Math.PI) * 0.3;
       else if (n === 'Roll over') { inn.rotation.z = p * Math.PI * 2; inn.position.y = Math.sin(p * Math.PI) * 0.08; }
       else if (n === 'High five') inn.rotation.x = -Math.sin(p * Math.PI) * 0.75;
+      else if (n === 'Sing') { inn.rotation.z = Math.sin(p * Math.PI * 4) * 0.12; if (!k.trick.sang) { k.trick.sang = true; [1.5, 1.7, 1.9, 2.1, 1.8].forEach((pt, j) => setTimeout(() => sfx.meow(pt), j * 260)); } }
       if (p >= 1) { inn.rotation.set(0, 0, 0); inn.position.y = 0; o.position.y = 0.03; k.trick = null; }
     }
     if (c.busy > 0) { c.busy -= dt; if (!k.trick || k.trick.name !== 'Spin') o.rotation.y = Math.atan2(me.x - o.position.x, me.z - o.position.z); return; }
@@ -1122,6 +1386,8 @@ renderer.setAnimationLoop(() => {
   });
   nappers.forEach(n => { n.ph += dt; n.k.scale.y = 1 + Math.sin(n.ph * 1.7) * 0.02; });
   nurserySign.lookAt(me);
+  if (preview) { if (!menu.visible) showPreview(null); else { preview.obj.rotation.y += dt * 0.7; preview.update(dt); } }
+  if (window.__nest) window.__nest.userData.heart.rotation.y += dt * 1.5;
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastP.visible = false; }
   if (sayT > 0) { sayT -= dt; if (sayT <= 0) sayP.visible = false; }
   signPlaza.lookAt(me);
@@ -1136,7 +1402,7 @@ function showAim(h) {
     ghost.visible = free; ghost.position.copy(c);
   } else { tileMarker.visible = false; ghost.visible = false; }
 }
-window.__game = { kitPanel: i => { curKitten = kittens[i]; openPage('kitten'); }, townCats, kittens, feedKitten, trainKitten, TRICKS, openPage, playSong, S, gain, toggleMenu, teleportTo, rig, camera, townCats, build: (id, tx, tz) => { selected = PIECES.find(p => p.id === id); mode = 'build'; tryBuild(tileCenter(tx, tz)); }, door: () => openDoor(), eat: i => eat(foodSpots[i]), key: () => keyHit.userData.pick(), pawStep: () => pawStep(ctrls[0]) };
+window.__game = { makeCat, scene, timer: () => ({ T, P }), BREEDS, breedKitten, adoptKitten, book: () => openPage('book'), setSel: (i) => { bookSel = i; drawMenu(); showPreview(i); }, kitPanel: i => { curKitten = kittens[i]; openPage('kitten'); }, townCats, kittens, feedKitten, trainKitten, TRICKS, openPage, playSong, S, gain, toggleMenu, teleportTo, rig, camera, townCats, build: (id, tx, tz) => { selected = PIECES.find(p => p.id === id); mode = 'build'; tryBuild(tileCenter(tx, tz)); }, door: () => openDoor(), eat: i => eat(foodSpots[i]), key: () => keyHit.userData.pick(), pawStep: () => pawStep(ctrls[0]) };
 </script>
 </body>
 </html>
