@@ -33,8 +33,9 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:Fr
   <button id="play" disabled>Loading...</button>
   <button id="reset" class="alt">Start over</button>
 </div>
-<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce, left/right to turn. Grip or A/X opens the build menu.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
+<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce, left/right to turn. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
 <canvas id="hudDesk" width="512" height="200"></canvas>
+<div id="ytbox" style="position:fixed;right:12px;top:12px;width:240px;height:200px;z-index:3;border-radius:12px;overflow:hidden;background:#000;display:none"><div id="yt"></div></div>
 
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -89,6 +90,14 @@ const FUR = [
   { name: 'Silver', ramp: [[28, 28, 34], [150, 150, 160], [246, 246, 248]], paw: '#d8d8de' },
   { name: 'Midnight', ramp: [[8, 8, 10], [42, 40, 44], [235, 235, 235]], paw: '#2a282c' },
   { name: 'Cream', ramp: [[120, 88, 58], [226, 196, 152], [255, 250, 240]], paw: '#fff4e2' },
+];
+const SONGS = [
+  ['Believer', 'Imagine Dragons', '7wtfhZwyrcc'], ['Thunder', 'Imagine Dragons', 'fKopy74weus'], ['Radioactive', 'Imagine Dragons', 'ktvTqknDobU'],
+  ['Demons', 'Imagine Dragons', 'mWRsgZuwf_8'], ['Natural', 'Imagine Dragons', '0I647GU3Jsc'], ['Bones', 'Imagine Dragons', 'TO-_3tck2tg'],
+  ['Enemy', 'Imagine Dragons', 'D9G1VOjN_84'], ['Whatever It Takes', 'Imagine Dragons', 'gOsM-DYAEhY'], ['Bad Liar', 'Imagine Dragons', 'I-QfPUz1es8'],
+  ['On Top of the World', 'Imagine Dragons', 'w5tWYmIOWGk'],
+  ['Freaky Holidays', 'Horror Skunx', 'MvnjVVUggIc'], ['The Aura Farmer', 'Horror Skunx', 'TVoTXppdSNc'], ['TAF ft. Larper Larry', 'Horror Skunx', 'RVsMPZ-EE5Y'],
+  ['Lord Verity', 'Horror Skunx', 'lhCPiauHI-g'],
 ];
 const tool = () => [...TOOLS].reverse().find(t => S.level >= t.lvl);
 const toolIdx = () => TOOLS.indexOf(tool());
@@ -199,7 +208,7 @@ let AC = null, master = null, musicGain = null;
 function initAudio() {
   if (AC) return; AC = new (window.AudioContext || window.webkitAudioContext)();
   master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination);
-  musicGain = AC.createGain(); musicGain.gain.value = S.music ? 0.1 : 0; musicGain.connect(master);
+  musicGain = AC.createGain(); musicGain.gain.value = (S.music && ytIdx < 0) ? 0.1 : 0; musicGain.connect(master);
   startMusic();
 }
 function tone(f, t0, dur, type = 'sine', vol = 0.3, dest) {
@@ -246,6 +255,28 @@ function startMusic() {
     }
   }, 100);
 }
+
+// ---------- jukebox (official YouTube videos, played through YouTube's own player) ----------
+let yt = null, ytReady = false, ytIdx = -1, ytPlaying = false, ytVol = 70;
+const ytBox = document.getElementById('ytbox');
+window.onYouTubeIframeAPIReady = () => {
+  yt = new YT.Player('yt', { host: 'https://www.youtube-nocookie.com', width: 240, height: 200,
+    playerVars: { playsinline: 1, rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => { ytReady = true; yt.setVolume(ytVol); },
+      onStateChange: e => { ytPlaying = e.data === 1; if (e.data === 0) playSong(ytIdx + 1); if (menu.visible && page === 'music') drawMenu(); },
+      onError: () => { say('That song is not allowed to play here. Skipping.'); setTimeout(() => playSong(ytIdx + 1), 1200); },
+    } });
+};
+{ const tag = document.createElement('script'); tag.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(tag); }
+function setGameMusic() { if (musicGain) musicGain.gain.value = (S.music && !ytPlaying && ytIdx < 0) ? 0.1 : 0; }
+function playSong(i) {
+  if (!ytReady) { say('The jukebox is still warming up. Try again in a moment.'); return; }
+  ytIdx = ((i % SONGS.length) + SONGS.length) % SONGS.length; const [n, a, id] = SONGS[ytIdx];
+  ytBox.style.display = renderer.xr.isPresenting ? 'none' : 'block';
+  yt.loadVideoById(id); yt.setVolume(ytVol); setGameMusic(); say('Now playing: ' + n + ' (' + a + ')');
+}
+function stopSong() { if (yt && ytReady) yt.stopVideo(); ytIdx = -1; ytPlaying = false; ytBox.style.display = 'none'; setGameMusic(); }
 
 // ---------- world ----------
 const teleportables = [], blockers = [], picks = [];
@@ -295,6 +326,19 @@ house.add(at(cyl(2.2, 2.2, 0.02, M(0x9be3c4, 1), 32), 15, 0.09, 0));
 // cozy extras: pillows and a duck toy on the rug
 { const p = prop(A.pillows, 0.7); p.position.set(14, 0.1, 1.5); p.rotation.y = 0.6; house.add(p); }
 { const d = prop(A.duck, 0.25); d.position.set(15.5, 0.1, -0.6); d.rotation.y = 2; house.add(d); pickable(d, () => { sfx.ding(); say('Squeak! A rubber duck!'); }); }
+
+// retro jukebox by the south wall
+{
+  const jb = new THREE.Group(); jb.position.set(11.2, 0.08, 4.8); jb.rotation.y = Math.PI * 0.75; house.add(jb);
+  jb.add(at(box(0.9, 1.1, 0.55, M(0x8b2d4f, 0.35, 0.1)), 0, 0.55, 0));
+  const arch = at(new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.55, 32, 1, false, 0, Math.PI), M(0x8b2d4f, 0.35, 0.1)), 0, 1.1, 0); arch.rotation.set(Math.PI / 2, 0, Math.PI / 2); jb.add(arch);
+  const glow = new THREE.MeshStandardMaterial({ color: 0xffd36b, emissive: 0xff8a3d, emissiveIntensity: 1.4 });
+  jb.add(at(box(0.7, 0.35, 0.02, glow), 0, 0.85, 0.28)); jb.add(at(box(0.08, 0.9, 0.02, new THREE.MeshStandardMaterial({ color: 0x7ad3ff, emissive: 0x3aa0ff, emissiveIntensity: 1.2 })), -0.38, 0.6, 0.28)); jb.add(at(box(0.08, 0.9, 0.02, new THREE.MeshStandardMaterial({ color: 0x7ad3ff, emissive: 0x3aa0ff, emissiveIntensity: 1.2 })), 0.38, 0.6, 0.28));
+  jb.add(at(box(0.6, 0.25, 0.02, STEEL), 0, 0.35, 0.28));
+  const tag = bubble('Jukebox', 0.7); tag.position.set(0, 1.85, 0); jb.add(tag);
+  const hit = at(new THREE.Mesh(new THREE.BoxGeometry(1, 1.6, 0.7), hitMat), 0, 0.8, 0); jb.add(hit);
+  pickable(hit, () => { openPage('music'); });
+}
 
 // ---------- kitchen (north wall) ----------
 const counterMat = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.6 });
@@ -599,9 +643,38 @@ function say(t) {
 
 // ---------- build menu ----------
 const menu = canvasPlane(1.3, 0.98, 1300, 980); menu.visible = false; menu.scale.setScalar(PS); scene.add(menu);
-let menuButtons = [], mode = 'play', selected = null;
+let menuButtons = [], mode = 'play', selected = null, page = 'build';
 const WALKS = { paws: 'Walk: paws', both: 'Walk: paws+stick', stick: 'Walk: stick' };
+function drawMusic() {
+  const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
+  roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(40,24,70,0.96)');
+  ctx.fillStyle = '#fff'; ctx.font = `700 60px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Jukebox', 50, 66);
+  ctx.font = `500 34px ${FONT}`; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'right';
+  ctx.fillText(ytIdx >= 0 ? (ytPlaying ? 'Playing: ' : 'Loading: ') + SONGS[ytIdx][0] : 'Pick a song', 1250, 66);
+  [['Imagine Dragons', 40], ['Horror Skunx', 670]].forEach(([artist, x0]) => {
+    ctx.fillStyle = '#ff9ec4'; ctx.font = `700 38px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(artist, x0 + 10, 135);
+    SONGS.map((s, i) => [s, i]).filter(([s]) => s[1] === artist).forEach(([s, i], k) => {
+      const x = x0 + (k % 2) * 300, y = 165 + Math.floor(k / 2) * 92;
+      roundRect(ctx, x, y, 285, 80, 24, i === ytIdx ? '#ffd23f' : '#ffffff');
+      ctx.fillStyle = '#3a1d55'; ctx.textAlign = 'center'; let fs = 34; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(s[0]).width > 260 && fs > 22) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; }
+      ctx.fillText(s[0], x + 142, y + 42);
+      menuButtons.push({ x, y, w: 285, h: 80, fn: () => { playSong(i); drawMusic(); } });
+    });
+  });
+  const btns = [
+    [ytPlaying ? 'Pause' : 'Play', '#8be38b', () => { if (!ytReady) return; if (ytIdx < 0) playSong(0); else if (ytPlaying) yt.pauseVideo(); else yt.playVideo(); }],
+    ['Next', '#7ad3ff', () => playSong(ytIdx + 1)],
+    ['Quieter', '#ffffff', () => { ytVol = Math.max(10, ytVol - 15); yt?.setVolume(ytVol); say('Volume ' + ytVol); }],
+    ['Louder', '#ffffff', () => { ytVol = Math.min(100, ytVol + 15); yt?.setVolume(ytVol); say('Volume ' + ytVol); }],
+    ['Stop (game music)', '#ff9f45', () => { stopSong(); drawMusic(); }],
+    ['Close', '#ff7eb6', () => { menu.visible = false; mode = 'play'; }],
+  ];
+  btns.forEach(([t, c, fn], i) => { const x = 40 + (i % 3) * 412, y = 690 + Math.floor(i / 3) * 120; roundRect(ctx, x, y, 392, 100, 50, c); ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(t, x + 196, y + 52); menuButtons.push({ x, y, w: 392, h: 100, fn }); });
+  ctx.fillStyle = '#cbb8e6'; ctx.font = `500 24px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Songs play from the artists\' official YouTube videos', 650, 950);
+  menu.userData.tex.needsUpdate = true;
+}
 function drawMenu() {
+  if (page === 'music') return drawMusic();
   const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
   roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(91,42,134,0.95)');
   ctx.fillStyle = '#fff'; ctx.font = `700 64px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -618,21 +691,24 @@ function drawMenu() {
   });
   const rows = [
     [['Recycle', '#ff9f45', () => { mode = 'recycle'; selected = null; menu.visible = false; say('Recycle mode: point at a building to remove it'); }],
-     ['Music ' + (S.music ? 'on' : 'off'), '#7ad3ff', () => { S.music = !S.music; if (musicGain) musicGain.gain.value = S.music ? 0.1 : 0; save(); drawMenu(); }],
+     ['Jukebox', '#7ad3ff', () => { page = 'music'; drawMenu(); }],
      ['Fur: ' + FUR[S.fur].name, '#ff7eb6', () => { S.fur = (S.fur + 1) % FUR.length; updatePaws(); save(); drawMenu(); }],
      ['Close', '#ffffff', () => { menu.visible = false; mode = 'play'; }]],
-    [[WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }]],
+    [[WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
+     ['Game music ' + (S.music ? 'on' : 'off'), '#ffffff', () => { S.music = !S.music; setGameMusic(); save(); drawMenu(); }]],
   ];
   rows.forEach((row, r) => row.forEach(([t, c, fn], i) => {
-    const w = row.length === 1 ? 600 : 290, x = row.length === 1 ? 350 : 40 + i * 308, by = 700 + r * 120;
+    const w = row.length === 2 ? 598 : 290, x = row.length === 2 ? 40 + i * 618 : 40 + i * 308, by = 700 + r * 120;
     roundRect(ctx, x, by, w, 96, 48, c); ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(t, x + w / 2, by + 50);
     menuButtons.push({ x, y: by, w, h: 96, fn });
   }));
   menu.userData.tex.needsUpdate = true;
 }
 menu.userData.uiHit = uv => { const x = uv.x * 1300, y = (1 - uv.y) * 980; const b = menuButtons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); if (b) { sfx.ding(); b.fn(); } };
-function toggleMenu() {
+function openPage(pg) { page = pg; if (menu.visible) { drawMenu(); return; } toggleMenu(true); }
+function toggleMenu(keepPage) {
   if (menu.visible) { menu.visible = false; mode = 'play'; return; }
+  if (keepPage !== true) page = 'build';
   mode = 'play'; selected = null; ghost.visible = false; drawMenu();
   const p = new THREE.Vector3(), q = new THREE.Quaternion(); camera.getWorldPosition(p); camera.getWorldQuaternion(q);
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q); fwd.y = 0; fwd.normalize();
@@ -758,8 +834,8 @@ playBtn.disabled = false; playBtn.textContent = 'Play'; loadTxt.textContent = 'T
 playBtn.onclick = () => { initAudio(); document.getElementById('title').style.display = 'none'; say('Hi kitty! Point and click things to explore.'); };
 document.getElementById('reset').onclick = () => { const r = document.getElementById('reset'); if (r.dataset.sure) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} location.reload(); } else { r.dataset.sure = 1; r.textContent = 'Tap again to erase your town'; } };
 const vrb = VRButton.createButton(renderer); document.body.appendChild(vrb);
-renderer.xr.addEventListener('sessionstart', () => { initAudio(); document.getElementById('title').style.display = 'none'; document.getElementById('help').style.display = 'none'; camera.position.set(0, 0, 0); toast('Welcome to Cat Town!', 'Pat the floor with your paws to walk. Trigger = do things.'); });
-renderer.xr.addEventListener('sessionend', () => { camera.position.set(0, 1.25, 0); document.getElementById('help').style.display = ''; });
+renderer.xr.addEventListener('sessionstart', () => { initAudio(); ytBox.style.display = 'none'; document.getElementById('title').style.display = 'none'; document.getElementById('help').style.display = 'none'; camera.position.set(0, 0, 0); toast('Welcome to Cat Town!', 'Pat the floor with your paws to walk. Trigger = do things.'); });
+renderer.xr.addEventListener('sessionend', () => { if (ytIdx >= 0) ytBox.style.display = 'block'; camera.position.set(0, 1.25, 0); document.getElementById('help').style.display = ''; });
 
 // ---------- loop ----------
 const clock = new THREE.Clock(); const fwd = new THREE.Vector3(), right = new THREE.Vector3();
@@ -853,7 +929,7 @@ function showAim(h) {
     ghost.visible = free; ghost.position.copy(c);
   } else { tileMarker.visible = false; ghost.visible = false; }
 }
-window.__game = { S, gain, toggleMenu, teleportTo, rig, camera, townCats, build: (id, tx, tz) => { selected = PIECES.find(p => p.id === id); mode = 'build'; tryBuild(tileCenter(tx, tz)); }, door: () => openDoor(), eat: i => eat(foodSpots[i]), key: () => keyHit.userData.pick(), pawStep: () => pawStep(ctrls[0]) };
+window.__game = { openPage, playSong, S, gain, toggleMenu, teleportTo, rig, camera, townCats, build: (id, tx, tz) => { selected = PIECES.find(p => p.id === id); mode = 'build'; tryBuild(tileCenter(tx, tz)); }, door: () => openDoor(), eat: i => eat(foodSpots[i]), key: () => keyHit.userData.pick(), pawStep: () => pawStep(ctrls[0]) };
 </script>
 </body>
 </html>
