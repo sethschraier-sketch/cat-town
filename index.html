@@ -393,7 +393,7 @@ FOODS.forEach((f, i) => {
 const foodSign = bubble('Cat food!', 0.7); foodSign.position.set(17, 0.75, -4.4); house.add(foodSign);
 function eat(spot) {
   if (!spot.ready) { say('Chef Pierre is making more ' + spot.f.name + '!'); return; }
-  spot.ready = false; spot.food.visible = false; spot.t = 25;
+  spot.ready = false; spot.food.visible = false; spot.t = 25; qAdd('eat');
   sfx.crunch(); setTimeout(() => sfx.meow(1.2), 500);
   gain(0, 6, 'Yum! ' + spot.f.name + '! +6 XP');
 }
@@ -628,6 +628,7 @@ function walkTo(c, tx, tz, speed, dt) {
   if (d < 0.12) return true;
   c.play(speed > 0.9 ? 'run' : 'walk'); const st = Math.min(d, speed * dt);
   o.position.x += dx / d * st; o.position.z += dz / d * st;
+  if (o.parent === scene) o.position.y = groundY(o.position.x, o.position.z);
   const want = Math.atan2(dx, dz); let diff = want - o.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff)); o.rotation.y += diff * Math.min(1, dt * 5);
   return false;
 }
@@ -653,6 +654,7 @@ function spawnCat(i, x, z) {
   townCats.push(c);
 }
 function petCat(c) {
+  qAdd('pet');
   sfx.meow(1.0 + Math.random() * 0.4); sfx.purr();
   c.busy = 3; c.play('act-cute');
   if (c.cd <= 0) { c.cd = 10; gain(2, 2, c.name + ': ' + c.line + ' +2'); } else say(c.name + ': ' + c.line);
@@ -796,7 +798,7 @@ function breedKitten(mom, dad) {
   if (mom == null || dad == null) { sfx.nope(); say('Pick a Mom and a Dad first!'); return; }
   if (S.kittens.length >= MAX_KITTENS) { sfx.nope(); say('The nursery is full! That is a LOT of kittens.'); return; }
   if (S.coins < 15) { sfx.nope(); say('Making a kitten costs 15 fish coins.'); return; }
-  S.coins -= 15;
+  S.coins -= 15; qAdd('breed');
   const a = BREEDS[mom], b = BREEDS[dad]; let d, discovered = null;
   if (mom === dad) d = newKitten({ breed: mom });
   else {
@@ -816,14 +818,14 @@ function breedKitten(mom, dad) {
 function feedKitten(k) {
   if (tummy(k.d) > 90) { say(k.d.name + ' is already full!'); return; }
   if (S.coins < 1) { sfx.nope(); say('Kitten food costs 1 fish coin. Collect floating fish!'); return; }
-  S.coins -= 1; k.d.fedAt = Date.now(); k.d.xp += 1; sfx.crunch(); setTimeout(() => { sfx.meow(1.7); sfx.purr(); }, 500);
+  S.coins -= 1; qAdd('kfeed'); k.d.fedAt = Date.now(); k.d.xp += 1; sfx.crunch(); setTimeout(() => { sfx.meow(1.7); sfx.purr(); }, 500);
   k.c.busy = 2; k.c.play('act-cute'); setKittenTag(k); kittenLevel(k); gain(0, 2, k.d.name + ' ate it all up! +2 XP'); save();
 }
 function trainKitten(k, t) {
   const d = k.d;
   if (d.lvl < t.lvl) { sfx.nope(); say(d.name + ' needs to be level ' + t.lvl + ' to learn ' + t.name + '.'); return; }
   if (tummy(d) < 25) { sfx.meow(1.9); say(d.name + ' is too hungry to learn. Feed first!'); return; }
-  k.trick = { name: t.name, t: 0 }; k.c.busy = 1.6; k.c.play(t.name === 'Be cute' ? 'act-cute' : 'idle'); sfx.ding();
+  qAdd('trick'); k.trick = { name: t.name, t: 0 }; k.c.busy = 1.6; k.c.play(t.name === 'Be cute' ? 'act-cute' : 'idle'); sfx.ding();
   d.fedAt -= 3 * 60000; if (d.lvl < 5) d.xp += 4; kittenLevel(k);
   gain(0, 2, d.name + ' did ' + t.name + '! Good kitty! +2 XP'); setKittenTag(k); save();
 }
@@ -833,11 +835,16 @@ function kittenLevel(k) {
 }
 
 // ---------- caretakers ----------
+// height of whatever floor is under a spot: grass 0, plaza stones 0.06, Cat House floor 0.08
+function groundY(x, z) { if (x > 10 && x < 22 && Math.abs(z) < 6) return 0.08; const ex = S.exp || []; if (ex.includes('patio') && x > 6.8 && x < 10 && Math.abs(z) < 3.5) return 0.06; if (ex.includes('sunroom') && x > 10.2 && x < 21.8 && z > 6 && z < 10.4) return 0.08; if (ex.includes('spa') && x > 11.5 && x < 20.5 && z > 11 && z < 17) return 0.06; if (ex.includes('tower') && Math.hypot(x - 25.6, z + 8.6) < 2) return 0.08; if (x > 22 && x < 28 && Math.abs(z) < 3) return 0.08; if (x > GX0 && x < GX0 + GN * TILE && z > GZ0 && z < GZ0 + GN * TILE) return 0.06; return 0; }
 function makeHuman(g) {
   const o = SkeletonUtils.clone(g.scene); const b = new THREE.Box3().setFromObject(o), s = new THREE.Vector3(); b.getSize(s);
   o.scale.setScalar(1.8 / s.y); o.position.y = -b.min.y * 1.8 / s.y;
   const w = new THREE.Group(); w.add(o); w.add(blob(1.0, 1.0));
   const mixer = new THREE.AnimationMixer(o), acts = {}; g.animations.forEach(a => acts[a.name] = mixer.clipAction(a));
+  // plant the feet: measure the posed body (not the rest pose) and drop it so the lowest point touches the ground
+  const probe = acts.idle || acts.walk || Object.values(acts)[0]; if (probe) { probe.play(); mixer.update(0.2); }
+  o.updateMatrixWorld(true); const pb = new THREE.Box3().setFromObject(o, true); o.position.y -= pb.min.y; if (probe) probe.stop();
   return { w, mixer, acts };
 }
 const npcs = [
@@ -850,7 +857,7 @@ npcs.forEach(n => {
   const h = makeHuman(n.g); Object.assign(n, h); n.body = h.w; n.cd = 0; n.li = 0; n.cur = null;
   n.play = (k, f = 0.3) => { if (n.cur === k) return; const a = n.acts[k]; if (!a) return; a.reset().play(); if (n.cur) n.acts[n.cur].crossFadeTo(a, f, false); n.cur = k; };
   n.play('walk', 0);
-  n.body.position.set(n.path[0][0], 0.06, n.path[0][1]); scene.add(n.body);
+  n.body.position.set(n.path[0][0], groundY(n.path[0][0], n.path[0][1]), n.path[0][1]); scene.add(n.body);
   const tag = bubble(n.name, 1.2); tag.position.y = 2.3; n.body.add(tag); n.tag = tag;
   const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.9, 0.7), hitMat), 0, 0.95, 0); n.body.add(hit);
   pickable(hit, () => talkNpc(n));
@@ -1012,7 +1019,7 @@ function spawnFishCoin() {
   let x = Math.cos(a) * r, z = Math.sin(a) * r; if (x > 9 && x < 29 && Math.abs(z) < 7) x -= 20; if (Math.abs(x) < 13 && z < -3 && z > -29) z += 30;
   const g = makeFishCoin(); g.position.set(x, 0.4, z); scene.add(g);
   const fc = { obj: g }; fishCoins.push(fc);
-  pickable(g, () => { scene.remove(g); fishCoins.splice(fishCoins.indexOf(fc), 1); gain(5, 1, '+5 fish coins'); });
+  pickable(g, () => { scene.remove(g); fishCoins.splice(fishCoins.indexOf(fc), 1); gain(5, 1, '+5 fish coins'); qAdd('coin'); });
 }
 for (let i = 0; i < 12; i++) spawnFishCoin();
 setInterval(() => { if (fishCoins.length < 14) spawnFishCoin(); }, 7000);
@@ -1190,6 +1197,7 @@ function drawMenu() {
   if (page === 'kitten') return drawKitten();
   if (page === 'music') return drawMusic();
   if (page === 'closet') return drawCloset();
+  if (page === 'quests') return drawQuests();
   const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
   roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(91,42,134,0.95)');
   ctx.fillStyle = '#fff'; ctx.font = `700 64px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
@@ -1197,7 +1205,7 @@ function drawMenu() {
   const list = PIECES.filter(p => !p.secret || S.goldOpened);
   list.forEach((p, i) => {
     const col = i % 5, row = Math.floor(i / 5), x = 40 + col * 246, y = 130 + row * 140;
-    const locked = S.level < p.lvl, afford = S.coins >= costOf(p);
+    const locked = S.level < p.lvl && !(S.unlockB || []).includes(p.id), afford = S.coins >= costOf(p);
     roundRect(ctx, x, y, 232, 126, 26, locked ? '#7a6890' : (selected === p ? '#ffd23f' : (p.big ? '#ffe9f4' : '#ffffff')));
     ctx.textAlign = 'center'; ctx.fillStyle = locked ? '#cfc4dd' : '#3a1d55'; let fs = 34; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(p.name).width > 215 && fs > 22) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; } ctx.fillText(p.name, x + 116, y + 46);
     ctx.font = `500 28px ${FONT}`; ctx.fillStyle = locked ? '#cfc4dd' : (afford ? '#2a8a3a' : '#c23a5a');
@@ -1207,7 +1215,7 @@ function drawMenu() {
   const rows = [
     [['Recycle', '#ff9f45', () => { mode = 'recycle'; selected = null; menu.visible = false; say('Recycle mode: point at a building to remove it'); }],
      ['Jukebox', '#7ad3ff', () => { page = 'music'; drawMenu(); }],
-     ['Fur: ' + FUR[S.fur].name, '#ff7eb6', () => { S.fur = (S.fur + 1) % FUR.length; updatePaws(); save(); drawMenu(); }],
+     ['Quests', '#ffd23f', () => { page = 'quests'; drawMenu(); }],
      ['Close', '#ffffff', () => { menu.visible = false; mode = 'play'; }]],
     [['Breed Book', '#ffd23f', () => { page = 'book'; drawMenu(); }], [WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
      ['Game music ' + (S.music ? 'on' : 'off'), '#ffffff', () => { S.music = !S.music; setGameMusic(); save(); drawMenu(); }], ['Dress up', '#ff7eb6', () => { page = 'closet'; drawMenu(); }]],
@@ -1276,7 +1284,7 @@ function tryBuild(point) {
   if (!footFree(t.tx, t.tz, n)) { sfx.nope(); say(n === 2 ? 'Big buildings need 4 empty tiles!' : 'Something is already there!'); return; }
   const cost = costOf(p); if (S.coins < cost) { sfx.nope(); say('Need more fish coins!'); mode = 'play'; ghost.visible = false; return; }
   S.coins -= cost; const rec = { id: p.id, tx: t.tx, tz: t.tz, rot: p.big ? (p.id === 'maze' ? Math.PI : 0) : Math.floor(Math.random() * 4) * Math.PI / 2, seed: Math.floor(Math.random() * 1e6) }; S.pieces.push(rec);
-  placePiece(rec, true); sfx.build(); gain(0, cost, 'Built a ' + p.name + '! +' + cost + ' XP' + (p.cat && townCats.length < MAX_CATS ? '  A new cat moved in!' : ''));
+  placePiece(rec, true); qAdd('build'); if (p.big) qAdd('big'); sfx.build(); gain(0, cost, 'Built a ' + p.name + '! +' + cost + ' XP' + (p.cat && townCats.length < MAX_CATS ? '  A new cat moved in!' : ''));
   if (S.coins < cost) { mode = 'play'; ghost.visible = false; tileMarker.visible = false; }
 }
 
@@ -1342,7 +1350,7 @@ function pawPrint(p, yaw) {
 // ---------- locomotion ----------
 const camWorld = new THREE.Vector3(), headFwd = new THREE.Vector3(), walkVel = new THREE.Vector3(), tmpV = new THREE.Vector3();
 let lastPaw = null;
-function teleportTo(p, up) { camera.getWorldPosition(camWorld); rig.position.x += p.x - camWorld.x; rig.position.z += p.z - camWorld.z; rig.position.y = up ? p.y : 0; fallV = 0; }
+function teleportTo(p, up) { camera.getWorldPosition(camWorld); rig.position.x += p.x - camWorld.x; rig.position.z += p.z - camWorld.z; rig.position.y = up ? p.y : 0; fallV = 0; if (up && p.y > 1) qAdd('climb'); }
 // standing on shelves and platforms: walk off the edge and Alice drops down, landing on her feet
 let fallV = 0; const downRay = new THREE.Raycaster(); downRay.ray.direction.set(0, -1, 0);
 function supportTick(dt) {
@@ -1371,6 +1379,8 @@ const wallBoxes = new Map(), HEAD_R = 0.24;
 function boxOf(o) { let bb = wallBoxes.get(o); if (!bb) { bb = new THREE.Box3(); wallBoxes.set(o, bb); } return bb.setFromObject(o); }
 function keepOut() {
   camera.getWorldPosition(camWorld);
+  for (const w of (typeof roundWalls !== 'undefined' ? roundWalls : [])) { const dx = camWorld.x - w.x, dz = camWorld.z - w.z, d = Math.hypot(dx, dz); if (Math.abs(d - w.r) > HEAD_R + 0.05 || d < 0.01) continue; let a = Math.atan2(dx, dz) - w.gap; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < 0.42) continue;
+    const want = d < w.r ? w.r - HEAD_R - 0.06 : w.r + HEAD_R + 0.06, k = want / d; rig.position.x += dx * k - dx; rig.position.z += dz * k - dz; camWorld.x = w.x + dx * k; camWorld.z = w.z + dz * k; }
   for (let pass = 0; pass < 2; pass++) for (const o of blockers) {
     if (!o.visible) continue; const bb = boxOf(o); if (bb.min.y > 2) continue;
     const x0 = bb.min.x - HEAD_R, x1 = bb.max.x + HEAD_R, z0 = bb.min.z - HEAD_R, z1 = bb.max.z + HEAD_R;
@@ -1570,7 +1580,7 @@ const chest = new THREE.Group(); chest.position.set(11, 0, 8); chest.rotation.y 
 chest.add(at(box(1.0, 0.55, 0.65, M(0x8a5a2a, 0.7)), 0, 0.28, 0)); const lid = at(box(1.02, 0.18, 0.67, M(0x9a6a32, 0.7)), 0, 0.64, 0); chest.add(lid);
 chest.add(at(box(1.04, 0.08, 0.69, GOLD), 0, 0.55, 0)); chest.add(at(box(0.14, 0.18, 0.05, GOLD), 0, 0.5, 0.34));
 let chestOpen = false;
-pickable(chest, () => { if (chestOpen) { say('The treasure chest is empty. Come back next time!'); return; } chestOpen = true; lid.rotation.x = -1.2; lid.position.set(0, 0.78, -0.25); gain(30, 10, 'Jungle treasure! +30 fish'); sfx.levelup(); });
+pickable(chest, () => { if (chestOpen) { say('The treasure chest is empty. Come back next time!'); return; } chestOpen = true; qAdd('chest'); lid.rotation.x = -1.2; lid.position.set(0, 0.78, -0.25); gain(30, 10, 'Jungle treasure! +30 fish'); sfx.levelup(); });
 const jSign = bubble('Welcome to the Jungle!', 1.6); jSign.position.set(0, 2.4, -3.5); jungle.add(jSign);
 // glowing jungle fish coins
 const jCoins = [];
@@ -1578,7 +1588,7 @@ function jungleCoins() {
   jCoins.forEach(c => jungle.remove(c)); jCoins.length = 0;
   for (let i = 0; i < 10; i++) { const a = Math.random() * Math.PI * 2, r = 4 + Math.random() * 15, g = new THREE.Group(); g.position.set(Math.cos(a) * r, 0.5, Math.sin(a) * r);
     const fishy = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 10), GOLD); fishy.scale.set(1.6, 1, 0.5); g.add(fishy); { const tl = at(cone(0.12, 0.18, GOLD, 4), -0.3, 0, 0); tl.rotation.z = Math.PI / 2; g.add(tl); }
-    jungle.add(g); jCoins.push(g); pickable(g, () => { jungle.remove(g); jCoins.splice(jCoins.indexOf(g), 1); gain(5, 2, '+5 jungle fish'); }); }
+    jungle.add(g); jCoins.push(g); pickable(g, () => { jungle.remove(g); jCoins.splice(jCoins.indexOf(g), 1); gain(5, 2, '+5 jungle fish'); qAdd('coin'); }); }
 }
 // portals
 function makePortal(label) {
@@ -1601,7 +1611,7 @@ const townThings = scene.children.filter(o => !keepShown.has(o) && !o.isLight);
 function goTo(w) {
   world = w; portalCool = 2; const inJ = w === 'jungle';
   jungle.visible = inJ; townThings.forEach(o => { if (o.userData.keepVis === undefined) o.userData.keepVis = o.visible; o.visible = inJ ? false : o.userData.keepVis; });
-  if (inJ) { teleportTo(new THREE.Vector3(JX, 0, JZ + 6.5)); chestOpen = false; lid.rotation.x = 0; lid.position.set(0, 0.64, 0); jungleCoins(); toast('Welcome to the Jungle!', 'Find the treasure chest and the parrots'); }
+  if (inJ) { qAdd('jungle'); teleportTo(new THREE.Vector3(JX, 0, JZ + 6.5)); chestOpen = false; lid.rotation.x = 0; lid.position.set(0, 0.64, 0); jungleCoins(); toast('Welcome to the Jungle!', 'Find the treasure chest and the parrots'); }
   else { teleportTo(new THREE.Vector3(26.3, 0, -1.4)); toast('Back in Cat Town!', ''); }
   sfx.levelup(); snapFace(inJ ? 0 : Math.PI / 2);
   S.kittens && kittens.forEach(k => { if (k.d.follow) { camera.getWorldPosition(camWorld); k.c.obj.position.set(camWorld.x + 0.8, 0, camWorld.z + 0.4); } });
@@ -1623,9 +1633,157 @@ const tmpV2 = new THREE.Vector3();
 
 buildStatue();
 
+// ---------- quests: chapters of missions that grow Alice's home ----------
+if (!S.q) S.q = {}; if (S.qc == null) S.qc = 0; if (!S.exp) S.exp = []; if (!S.qdone) S.qdone = []; if (!S.unlockB) S.unlockB = [];
+function qAdd(k, n = 1) { S.q[k] = (S.q[k] || 0) + n; }
+const qv = k => S.q[k] || 0;
+const CHAPTERS = [
+  { title: 'Make it Cozy', reward: 'patio', prize: 'a Patio for the Cat House', fish: 15, quests: [
+    { id: 'pet3', text: 'Pet 3 cats', goal: 3, get: () => qv('pet') },
+    { id: 'eat2', text: 'Eat 2 yummy foods in the kitchen', goal: 2, get: () => qv('eat') },
+    { id: 'coin8', text: 'Collect 8 floating fish coins', goal: 8, get: () => qv('coin') }] },
+  { title: 'Kitten Keeper', reward: 'sunroom', prize: 'a sunny Sunroom', unlock: 'kithouse', fish: 20, quests: [
+    { id: 'kfeed3', text: 'Feed kittens 3 times', goal: 3, get: () => qv('kfeed') },
+    { id: 'trick1', text: 'Teach a kitten a trick', goal: 1, get: () => qv('trick') },
+    { id: 'build2', text: 'Build 2 things on the plaza', goal: 2, get: () => qv('build') }] },
+  { title: 'Secret Explorer', reward: 'loft', prize: "Alice's Loft upstairs", unlock: 'treehouse', fish: 25, quests: [
+    { id: 'key', text: 'Find the secret key', goal: 1, get: () => S.hasKey ? 1 : 0 },
+    { id: 'jungle', text: 'Go through the portal to the jungle', goal: 1, get: () => qv('jungle') },
+    { id: 'chest', text: 'Open the jungle treasure chest', goal: 1, get: () => qv('chest') }] },
+  { title: 'Master Builder', reward: 'tower', prize: "Alice's Tower Bedroom", unlock: 'cafe', fish: 30, quests: [
+    { id: 'big1', text: 'Build a BIG building', goal: 1, get: () => qv('big') },
+    { id: 'shelf3', text: 'Build 3 Cat Highway shelves', goal: 3, get: () => S.shelves.length },
+    { id: 'climb', text: 'Pounce up onto something high', goal: 1, get: () => qv('climb') }] },
+  { title: 'Cat Family', reward: 'spa', prize: 'a Cat Spa with a pool', fish: 40, quests: [
+    { id: 'breed1', text: 'Make a kitten in the Breeding Nest', goal: 1, get: () => qv('breed') },
+    { id: 'dress1', text: "Get something from Alice's Closet", goal: 1, get: () => S.wear.own.length },
+    { id: 'garden', text: 'Visit the Rainbow Garden', goal: 1, get: () => qv('garden') }] },
+];
+const chapterNow = () => CHAPTERS[S.qc];
+let qTimer = 0;
+function questTick(dt) {
+  if ((qTimer += dt) < 0.7) return; qTimer = 0;
+  if (qv('garden') < 1) { camera.getWorldPosition(camWorld); if (Math.hypot(camWorld.x - 25, camWorld.z + 18) < 6) qAdd('garden'); }
+  const ch = chapterNow(); if (!ch) return;
+  let all = true;
+  ch.quests.forEach(q => { const done = q.get() >= q.goal; if (done && !S.qdone.includes(q.id)) { S.qdone.push(q.id); sfx.ding(); toast('Quest done: ' + q.text + '!', (ch.quests.filter(x => x.get() < x.goal).length) + ' more to go in ' + ch.title); save(); } if (!done) all = false; });
+  if (all) {
+    S.qc++; S.exp.push(ch.reward); if (ch.unlock) S.unlockB.push(ch.unlock); S.coins += ch.fish; buildExpansion(ch.reward, true); sfx.levelup();
+    toast('Chapter done: ' + ch.title + '!', 'Your home grew: ' + ch.prize + '! +' + ch.fish + ' fish'); gain(0, 20, 'Chapter bonus! +20 XP'); save(); drawHud();
+  }
+}
+function drawQuests() {
+  const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
+  roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(91,42,134,0.95)');
+  ctx.fillStyle = '#fff'; ctx.font = `700 64px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Quests', 50, 70);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.font = `700 40px ${FONT}`; ctx.fillText('Chapter ' + Math.min(S.qc + 1, CHAPTERS.length) + ' of ' + CHAPTERS.length, 1250, 70);
+  const ch = chapterNow();
+  if (!ch) { ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.font = `700 54px ${FONT}`; ctx.fillText('You finished every quest!', 650, 300); ctx.font = `500 38px ${FONT}`; ctx.fillText('Your home is all grown up. More quests coming soon!', 650, 380); }
+  else {
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 50px ${FONT}`; ctx.fillText(ch.title, 50, 160);
+    ctx.font = `500 34px ${FONT}`; ctx.fillStyle = '#ffd6f0'; ctx.fillText('Prize: ' + ch.prize + (ch.unlock ? ' + unlock the ' + defOf(ch.unlock).name : '') + ' + ' + ch.fish + ' fish', 50, 215);
+    ch.quests.forEach((q, i) => { const y = 260 + i * 150, v = Math.min(q.get(), q.goal), done = v >= q.goal;
+      roundRect(ctx, 40, y, 1220, 130, 30, done ? '#c9f5c9' : '#ffffff'); ctx.fillStyle = '#3a1d55'; ctx.font = `700 42px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText((done ? '✓ ' : '') + q.text, 80, y + 48);
+      roundRect(ctx, 80, y + 82, 900, 26, 13, '#e8dcf5'); roundRect(ctx, 80, y + 82, Math.max(26, 900 * v / q.goal), 26, 13, done ? '#3cb371' : '#ff7eb6');
+      ctx.textAlign = 'right'; ctx.font = `700 38px ${FONT}`; ctx.fillText(v + ' / ' + q.goal, 1220, y + 95); });
+  }
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `500 30px ${FONT}`; ctx.fillText('Your home so far: Cat House' + S.exp.map(e => ', ' + EXP_NAMES[e]).join(''), 50, 745);
+  [['Back', '#ffffff', () => { page = 'build'; drawMenu(); }], ['Close', '#ff7eb6', () => { menu.visible = false; mode = 'play'; }]].forEach(([t, c, fn], i) => {
+    const x = 40 + i * 618; roundRect(ctx, x, 800, 598, 96, 48, c); ctx.fillStyle = '#3a1d55'; ctx.textAlign = 'center'; ctx.font = `700 40px ${FONT}`; ctx.fillText(t, x + 299, 850); menuButtons.push({ x, y: 800, w: 598, h: 96, fn }); });
+  menu.userData.tex.needsUpdate = true;
+}
+const EXP_NAMES = { patio: 'Patio', sunroom: 'Sunroom', loft: 'Loft', tower: 'Tower Bedroom', spa: 'Cat Spa' };
+// quest board by the start
+const qBoard = new THREE.Group(); qBoard.position.set(2.2, 0, 1.2); qBoard.rotation.y = -0.5; scene.add(qBoard);
+[-0.7, 0.7].forEach(x => qBoard.add(at(box(0.12, 1.8, 0.12, M(0x8a5a2a, 0.8)), x, 0.9, 0)));
+const qBoardFace = at(box(1.6, 1.0, 0.08, M(0xffe9b0, 0.8)), 0, 1.4, 0.02); qBoard.add(qBoardFace);
+qBoard.add(at(new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.45, 4), M(0xff7eb6, 0.6)), 0, 2.1, 0)).children; qBoard.children[qBoard.children.length - 1].rotation.y = Math.PI / 4;
+const qSign = bubble('Quest Board', 1.1); qSign.position.set(0, 1.45, 0.08); qBoard.add(qSign);
+const qExcl = at(sph(0.12, new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb020, emissiveIntensity: 1 })), 0, 2.6, 0); qBoard.add(qExcl);
+pickable(qBoardFace, () => openPage('quests')); pickable(qSign, () => openPage('quests'));
+
+// ---------- home expansions ----------
+const roundWalls = []; // {x, z, r, gap0, gap1} curved walls Alice can't walk through except at the doorway
+const expGroups = {};
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xcfeeff, transparent: true, opacity: 0.28, roughness: 0.05, metalness: 0.1, depthWrite: false });
+function bed(x, z, col, g) { g.add(at(cyl(0.45, 0.4, 0.16, M(col, 0.9), 22), x, 0.08, z)); g.add(at(new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.09, 8, 24), M(col, 0.9)), x, 0.18, z)).children; g.children[g.children.length - 1].rotation.x = Math.PI / 2; }
+function wallBox(g, x, y, z, w, h, d, mat) { const m = at(box(w, h, d, mat), x, y, z); g.add(m); blockers.push(m); houseWalls.push(m); return m; }
+function buildExpansion(id, fresh) {
+  if (expGroups[id]) return; const g = new THREE.Group(); scene.add(g); expGroups[id] = g;
+  if (id === 'patio') {
+    g.add(at(box(3.2, 0.06, 7.0, surface('herringbone_parquet', [2, 4], { color: 0xd9b48a })), 8.4, 0.03, 0));
+    [[6.85, -2.4, 0.1, 2.2], [6.85, 2.4, 0.1, 2.2], [8.4, -3.5, 3.2, 0.1], [8.4, 3.5, 3.2, 0.1]].forEach(([x, z, w, d]) => { g.add(at(box(w, 0.08, d, M(0xffffff, 0.6)), x, 0.75, z)); for (let k = 0; k <= 4; k++) g.add(at(box(0.06, 0.75, 0.06, M(0xffffff, 0.6)), w > 1 ? x - w / 2 + k * w / 4 : x, 0.38, d > 1 ? z - d / 2 + k * d / 4 : z)); });
+    bed(8.6, -2.3, 0xff9ec4, g); bed(8.6, 2.3, 0x7ad3ff, g);
+    [[7.2, -3.1], [7.2, 3.1], [9.6, -3.1], [9.6, 3.1]].forEach(([x, z], i) => { g.add(at(cyl(0.2, 0.15, 0.35, M(0xc8663a, 0.8), 14), x, 0.18, z)); for (let k = 0; k < 5; k++) g.add(at(sph(0.08, M([0xff4d6d, 0xffd23f, 0xb388ff][(i + k) % 3], 0.6)), x + Math.cos(k * 1.3) * 0.12, 0.45 + (k % 2) * 0.06, z + Math.sin(k * 1.3) * 0.12)); });
+    for (let k = 0; k < 14; k++) { const z = -3.4 + k * 0.52; g.add(at(sph(0.05, new THREE.MeshStandardMaterial({ color: 0xfff0b0, emissive: [0xffd23f, 0xff7eb6, 0x7ad3ff][k % 3], emissiveIntensity: 1.4 })), 6.95, 2.2 - Math.sin(k / 13 * Math.PI) * 0.35, z)); }
+    const sg = bubble('Patio', 0.9); sg.position.set(6.9, 1.5, 0); sg.rotation.y = -Math.PI / 2; g.add(sg);
+  }
+  if (id === 'sunroom') {
+    // door in the Cat House's south wall
+    const sw = blockers.find(o => Math.abs(o.position.x - 16) < 0.01 && Math.abs(o.position.z - 6) < 0.01 && o.parent === house);
+    if (sw) { sw.visible = false; [blockers, houseWalls].forEach(L => { const i = L.indexOf(sw); if (i >= 0) L.splice(i, 1); }); }
+    wallBox(g, 11.3, 1.8, 6, 2.8, 3.6, 0.2, wallMat); wallBox(g, 18.1, 1.8, 6, 7.8, 3.6, 0.2, wallMat); g.add(at(box(1.6, 1.2, 0.2, wallMat), 13.5, 3.0, 6));
+    g.add(at(box(11.6, 0.08, 4.4, surface('herringbone_parquet', [4, 2], { color: 0xf2d6a8 })), 16, 0.04, 8.2));
+    wallBox(g, 16, 1.4, 10.4, 11.6, 2.8, 0.08, glassMat); wallBox(g, 10.2, 1.4, 8.2, 0.08, 2.8, 4.4, glassMat); wallBox(g, 21.8, 1.4, 8.2, 0.08, 2.8, 4.4, glassMat);
+    [[10.2, 6.1], [10.2, 10.4], [21.8, 6.1], [21.8, 10.4], [16, 10.4]].forEach(([x, z]) => g.add(at(box(0.12, 2.9, 0.12, M(0xffffff, 0.5)), x, 1.45, z)));
+    { const roof = at(box(11.8, 0.06, 4.8, glassMat), 16, 3.2, 8.2); roof.rotation.x = -0.18; g.add(roof); }
+    const beam = new THREE.Mesh(new THREE.PlaneGeometry(6, 3), new THREE.MeshBasicMaterial({ color: 0xfff2a8, transparent: true, opacity: 0.18, depthWrite: false })); beam.rotation.x = -Math.PI / 2; beam.position.set(16, 0.1, 8.2); g.add(beam);
+    bed(12.5, 8.8, 0xffd23f, g); bed(15, 9.3, 0xff9ec4, g); bed(19.5, 8.6, 0xb388ff, g);
+    [[11, 9.8], [21, 9.8], [21, 6.8]].forEach(([x, z]) => { g.add(at(cyl(0.25, 0.2, 0.45, M(0xffffff, 0.6), 14), x, 0.23, z)); for (let k = 0; k < 6; k++) { const lf = at(new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.9, 4), M(0x3d8f32, 0.8)), x, 0.8, z); lf.rotation.set(Math.cos(k) * 0.5, k, Math.sin(k) * 0.5); g.add(lf); } });
+    const sg = bubble('Sunroom', 1.0); sg.position.set(13.5, 2.75, 5.85); sg.rotation.y = Math.PI; g.add(sg);
+    if (fresh) { const m = townCats.find(c => c.name === 'Minnie'); if (m) { m.tx = 16; m.tz = 8.5; } }
+  }
+  if (id === 'loft') {
+    const deckY = 2.4; const deck = at(box(9.5, 0.14, 2.5, M(0xc8935a, 0.8)), 15.75, deckY, -4.75); deck.userData.climb = true; g.add(deck); climbables.push(deck);
+    for (let k = 0; k <= 12; k++) g.add(at(box(0.06, 0.7, 0.06, M(0xffffff, 0.6)), 11.1 + k * 0.78, deckY + 0.42, -3.55)); g.add(at(box(9.5, 0.07, 0.08, M(0xffffff, 0.6)), 15.75, deckY + 0.78, -3.55));
+    [11.2, 20.3].forEach(x => g.add(at(box(0.16, deckY, 0.16, M(0x8a6a44, 0.8)), x, deckY / 2, -3.6)));
+    for (let k = 0; k < 6; k++) { const st = at(box(1.0, 0.12, 0.38, M(0xb07c4a, 0.8)), 21.25, 0.4 * (k + 1), -1.6 - k * 0.38); st.userData.climb = true; g.add(st); climbables.push(st); g.add(at(box(1.0, 0.4 * (k + 1), 0.38, M(0x8a6a44, 0.8)), 21.25, 0.2 * (k + 1), -1.6 - k * 0.38)); }
+    [[12.2, '#ff7eb6'], [13.4, '#7ad3ff'], [17.8, '#ffd23f']].forEach(([x, col]) => { const bb = at(sph(0.45, M(new THREE.Color(col).getHex(), 0.9)), x, deckY + 0.3, -5.1); bb.scale.y = 0.6; g.add(bb); });
+    const toyChest = at(box(1.0, 0.55, 0.6, M(0xff4d6d, 0.6)), 15.6, deckY + 0.35, -5.5); g.add(toyChest); g.add(at(box(1.04, 0.1, 0.64, GOLD), 15.6, deckY + 0.66, -5.5));
+    pickable(toyChest, () => { if (S.loftToy) { say('The toy chest is full of yarn balls and feather wands!'); return; } S.loftToy = true; gain(20, 10, 'Toy chest surprise! +20 fish'); save(); });
+    for (let k = 0; k < 12; k++) g.add(at(sph(0.05, new THREE.MeshStandardMaterial({ color: 0xfff0b0, emissive: [0xffd23f, 0xff7eb6, 0x7ad3ff][k % 3], emissiveIntensity: 1.4 })), 11.4 + k * 0.78, 3.4 - Math.sin(k / 11 * Math.PI) * 0.25, -5.85));
+    const sg = bubble("Alice's Loft", 1.1); sg.position.set(15.75, deckY + 1.3, -3.6); sg.rotation.y = 0; g.add(sg);
+  }
+  if (id === 'tower') {
+    const tx = 25.6, tz = -8.6, r = 2.0, H = 5.0, gapC = -Math.PI / 2;
+    const towerWall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, H, 36, 1, true, gapC + 0.5, Math.PI * 2 - 1.0), surface('painted_plaster_wall', [3, 1], { color: 0xe8d6ff, side: THREE.DoubleSide }));
+    towerWall.position.set(tx, H / 2, tz); g.add(towerWall); roundWalls.push({ x: tx, z: tz, r, gap: gapC });
+    { const rf = at(new THREE.Mesh(new THREE.ConeGeometry(r * 1.25, 2.6, 36), M(0xff7eb6, 0.6)), tx, H + 1.3, tz); g.add(rf); g.add(at(sph(0.18, GOLD), tx, H + 2.7, tz)); }
+    g.add(at(new THREE.Mesh(new THREE.CylinderGeometry(r - 0.05, r - 0.05, 0.08, 36), surface('velour_velvet', [2, 2], { color: 0xb9a3e8 })), tx, 0.04, tz));
+    const bedG = new THREE.Group(); bedG.position.set(tx + 0.5, 0, tz - 0.4); bedG.rotation.y = -Math.PI / 2; g.add(bedG);
+    bedG.add(at(box(1.3, 0.4, 1.9, M(0xffffff, 0.7)), 0, 0.2, 0)); bedG.add(at(box(1.25, 0.12, 1.85, M(0xff9ec4, 0.9)), 0, 0.46, 0)); bedG.add(at(box(1.0, 0.15, 0.35, M(0xffffff, 0.9)), 0, 0.58, -0.7));
+    [[-0.6, -0.9], [0.6, -0.9], [-0.6, 0.9], [0.6, 0.9]].forEach(([x, z]) => bedG.add(at(cyl(0.04, 0.04, 2.2, GOLD, 8), x, 1.1, z)));
+    { const can = at(new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.8, 4, 1, true), new THREE.MeshStandardMaterial({ color: 0xffd6f0, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })), 0, 2.5, 0); can.rotation.y = Math.PI / 4; bedG.add(can); }
+    const bsg = bubble("Alice's Bed", 0.8); bsg.position.set(0, 1.5, 0.95); bedG.add(bsg);
+    for (let k = 0; k < 30; k++) { const a = Math.random() * Math.PI * 2, rr = Math.random() * (r - 0.3); g.add(at(sph(0.035, new THREE.MeshBasicMaterial({ color: [0xfff6c0, 0xffd6f6, 0xc8e8ff][k % 3] })), tx + Math.cos(a) * rr, H - 0.1 - Math.random() * 0.3, tz + Math.sin(a) * rr)); }
+    { const ceil = at(new THREE.Mesh(new THREE.CircleGeometry(r, 36), M(0x2a1f5a, 0.9)), tx, H, tz); ceil.rotation.x = Math.PI / 2; g.add(ceil); }
+    const pl = new THREE.PointLight(0xffd6f0, 8, 6); pl.position.set(tx, 3.5, tz); g.add(pl);
+    [0.8, 2.2, 3.6, 5.0].forEach((a, i) => { const w = at(new THREE.Mesh(new THREE.CircleGeometry(0.32, 20), new THREE.MeshStandardMaterial({ color: 0xbfe6ff, emissive: 0xffe9a8, emissiveIntensity: 0.4, side: THREE.DoubleSide })), tx + Math.sin(a) * (r + 0.01), 3.3, tz + Math.cos(a) * (r + 0.01)); w.rotation.y = a; g.add(w); });
+    const sg = bubble("Alice's Tower", 1.3); sg.position.set(tx + Math.sin(gapC) * (r + 0.2), 3.2, tz + Math.cos(gapC) * (r + 0.2)); g.add(sg); (g.userData.face = g.userData.face || []).push(sg);
+  }
+  if (id === 'spa') {
+    const sx = 16, sz = 14;
+    g.add(at(box(9, 0.06, 6, surface('marble_01', [3, 2], { roughness: 0.3 })), sx, 0.03, sz));
+    g.add(at(box(5, 0.3, 3, M(0xe8e4dc, 0.4)), sx, 0.15, sz)); const water = at(box(4.6, 0.04, 2.6, new THREE.MeshStandardMaterial({ color: 0x4fc3e8, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.85 })), sx, 0.29, sz); g.add(water); g.userData.water = water;
+    for (let k = 0; k < 4; k++) { const d = prop(A.duck, 0.25); d.position.set(sx - 1.6 + k, 0.3, sz - 0.6 + (k % 2) * 1.1); d.rotation.y = k; g.add(d); g.userData['duck' + k] = d; }
+    [[sx - 3.5, sz - 1.5], [sx - 3.5, sz + 1.5], [sx + 3.5, sz - 1.5], [sx + 3.5, sz + 1.5]].forEach(([x, z], i) => { const ch = new THREE.Group(); ch.position.set(x, 0, z); g.add(ch); ch.add(at(box(0.7, 0.12, 1.6, M([0xff7eb6, 0x7ad3ff, 0xffd23f, 0x8be38b][i], 0.7)), 0, 0.35, 0)); const bk = at(box(0.7, 0.12, 0.6, M([0xff7eb6, 0x7ad3ff, 0xffd23f, 0x8be38b][i], 0.7)), 0, 0.55, -0.85); bk.rotation.x = -0.7; ch.add(bk); [-0.3, 0.3].forEach(dx => [-0.7, 0.7].forEach(dz => ch.add(at(box(0.05, 0.3, 0.05, M(0xffffff, 0.5)), dx, 0.15, dz)))); });
+    { const um = new THREE.Group(); um.position.set(sx + 3.5, 0, sz); g.add(um); um.add(at(cyl(0.04, 0.04, 2.4, M(0xffffff, 0.5), 8), 0, 1.2, 0)); for (let k = 0; k < 8; k++) { const sl = new THREE.Mesh(new THREE.ConeGeometry(1.4, 0.5, 8, 1, true, k * Math.PI / 4, Math.PI / 4), new THREE.MeshStandardMaterial({ color: k % 2 ? 0xffffff : 0xff4d6d, side: THREE.DoubleSide })); sl.position.y = 2.4; um.add(sl); } }
+    { const fs = makeCat({ m: 'short', c: null, p: '', h: 0.6 }); fs.obj.traverse(o => { if (o.isSkinnedMesh) o.material = GOLD; }); fs.play('idle', 0); fs.update(0.4); fs.obj.position.set(sx, 0.3, sz - 1.9); g.add(fs.obj); }
+    const sg = bubble('Cat Spa', 1.0); sg.position.set(sx, 1.6, sz - 3.1); g.add(sg); (g.userData.face = g.userData.face || []).push(sg);
+    g.userData.tick = t => { water.material.color.setHSL(0.53, 0.7, 0.58 + Math.sin(t) * 0.03); for (let k = 0; k < 4; k++) { const d = g.userData['duck' + k]; d.position.y = 0.3 + Math.sin(t * 2 + k) * 0.02; d.rotation.y += 0.004; } };
+  }
+  g.updateMatrixWorld(true);
+  if (fresh) { g.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(g), cpos = bb.getCenter(new THREE.Vector3()); const burst = makeSparkle(160, Math.max(2, bb.getSize(new THREE.Vector3()).length() / 2), 0.12); burst.position.copy(cpos); scene.add(burst); setTimeout(() => scene.remove(burst), 6000); }
+}
+function expansionTick(dt, t) {
+  for (const id in expGroups) { const g = expGroups[id]; if (g.userData.grow != null && g.userData.grow < 1) { g.userData.grow = Math.min(1, g.userData.grow + dt * 0.8); const e = 1 - Math.pow(1 - g.userData.grow, 3); g.scale.setScalar(Math.max(0.01, e)); } g.userData.tick?.(t); if (g.userData.face) { camera.getWorldPosition(camWorld); g.userData.face.forEach(sg => sg.lookAt(camWorld.x, sg.getWorldPosition(tmpV2).y, camWorld.z)); } }
+  qExcl.position.y = 2.6 + Math.sin(t * 3) * 0.08; qExcl.visible = !!chapterNow();
+}
+S.exp.forEach(id => buildExpansion(id, false));
+
 // ---------- desktop controls ----------
 const keys = {}; let yaw = 0, pitch = -0.1, drag = null, mouse = new THREE.Vector2();
-window.__wj = { shelf: (x, y, z, ry) => { const rec = { x, y, z, ry }; S.shelves.push(rec); placeShelf(rec); }, y: () => rig.position.y, tp: (x, y, z, up) => teleportTo(new THREE.Vector3(x, y, z), up), idle: () => { statue.busy = 0; statue.play('idle', 0); }, goTo: w => goTo(w), look: (x, z, ya, pi) => { rig.position.set(x, 0, z); yaw = ya; pitch = pi; }, wear: (ids, eyes) => { S.wear.own = [...ids]; S.wear.on = [...ids]; if (eyes) selectEyes(eyes); showWear(); }, kOut: () => { keepOut(); camera.getWorldPosition(camWorld); return camWorld.toArray(); }, cam: () => { camera.getWorldPosition(camWorld); return camWorld.toArray(); }, world: () => world };
+window.__wj = { qs: () => ({ qc: S.qc, exp: S.exp, done: S.qdone }), npcFeet: () => npcs.map(n => { n.body.updateMatrixWorld(true); return +new THREE.Box3().setFromObject(n.body.children[0], true).min.y.toFixed(3); }), shelf: (x, y, z, ry) => { const rec = { x, y, z, ry }; S.shelves.push(rec); placeShelf(rec); }, y: () => rig.position.y, tp: (x, y, z, up) => teleportTo(new THREE.Vector3(x, y, z), up), idle: () => { statue.busy = 0; statue.play('idle', 0); }, goTo: w => goTo(w), look: (x, z, ya, pi) => { rig.position.set(x, 0, z); yaw = ya; pitch = pi; }, wear: (ids, eyes) => { S.wear.own = [...ids]; S.wear.on = [...ids]; if (eyes) selectEyes(eyes); showWear(); }, kOut: () => { keepOut(); camera.getWorldPosition(camWorld); return camWorld.toArray(); }, cam: () => { camera.getWorldPosition(camWorld); return camWorld.toArray(); }, world: () => world };
 addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'KeyB') { initAudio(); toggleMenu(); } });
 addEventListener('keyup', e => keys[e.code] = false);
 renderer.domElement.addEventListener('pointerdown', e => { initAudio(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
@@ -1715,7 +1873,7 @@ renderer.setAnimationLoop(() => {
     // glide forward from paw steps, slowing down like padding to a stop
     if (walkVel.lengthSq() > 1e-4) { moveWithCollision(walkVel.x * dt, walkVel.z * dt); walkVel.multiplyScalar(Math.exp(-2.2 * dt)); if (walkVel.length() > 2.2) walkVel.setLength(2.2); }
   }
-  keepOut(); supportTick(dt); gardenTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
+  keepOut(); supportTick(dt); gardenTick(dt, t); questTick(dt); expansionTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
 
   // world animation
   fishCoins.forEach((f, i) => { f.obj.rotation.y += dt * 1.5; f.obj.position.y = 0.4 + Math.sin(t * 2 + i) * 0.08; });
@@ -1728,7 +1886,7 @@ renderer.setAnimationLoop(() => {
     const [tx, tz] = n.path[n.li]; const dx = tx - n.body.position.x, dz = tz - n.body.position.z, d = Math.hypot(dx, dz);
     if (d < 0.1) { n.li = (n.li + 1) % n.path.length; n.pause = 1.5 + Math.random() * 2; n.play('idle'); return; }
     n.play('walk');
-    n.body.position.x += dx / d * n.speed * dt; n.body.position.z += dz / d * n.speed * dt; n.body.rotation.y = Math.atan2(dx, dz);
+    n.body.position.x += dx / d * n.speed * dt; n.body.position.z += dz / d * n.speed * dt; n.body.rotation.y = Math.atan2(dx, dz); n.body.position.y = groundY(n.body.position.x, n.body.position.z);
   });
   // adaptive detail: if VR frames get slow, show fewer far-away cats
   if (inXR) { fpsAcc += dt; fpsN++; if (fpsAcc > 2) { const avg = fpsAcc / fpsN; if (avg > 1 / 62 && visDist > 10) visDist -= 3; else if (avg < 1 / 70 && visDist < 26) visDist += 1; fpsAcc = 0; fpsN = 0; } }
