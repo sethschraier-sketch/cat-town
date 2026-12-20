@@ -464,13 +464,13 @@ const CATM = { coon: A.cat, short: A.short, sphynx: A.sphynx, sphynx2: A.sphynx2
 const nativeH = {};
 for (const k in CATM) { const b = new THREE.Box3().setFromObject(CATM[k].scene); nativeH[k] = Math.max(0.05, b.max.y - b.min.y); }
 // coat colors: dark, middle and light tones the fur is recolored to
-const C = { ginger: FUR[1].ramp, silver: FUR[2].ramp, black: FUR[3].ramp, cream: FUR[4].ramp,
+const C = { archer: [[34, 30, 26], [116, 104, 88], [206, 194, 172]], minnie: [[46, 40, 34], [132, 118, 100], [216, 205, 186]], ginger: FUR[1].ramp, silver: FUR[2].ramp, black: FUR[3].ramp, cream: FUR[4].ramp,
   blue: [[30, 34, 44], [118, 126, 140], [214, 218, 226]], white: [[170, 160, 150], [242, 236, 228], [255, 255, 255]],
   chocolate: [[25, 15, 10], [100, 62, 40], [210, 180, 150]], lilac: [[70, 64, 72], [165, 154, 166], [238, 232, 238]],
   cinnamon: [[50, 30, 20], [168, 108, 68], [240, 215, 190]], golden: [[60, 40, 15], [205, 152, 72], [250, 236, 200]],
   ruddy: [[58, 30, 14], [178, 100, 54], [232, 182, 130]], tortie: [[18, 12, 9], [66, 44, 30], [190, 160, 130]], fawn: [[90, 70, 60], [200, 170, 150], [245, 230, 220]] };
 const POINT = { seal: [0.36, 0.27, 0.22], blue: [0.48, 0.52, 0.62], lilac: [0.72, 0.66, 0.74], flame: [0.95, 0.58, 0.32], choc: [0.52, 0.36, 0.26] };
-const BI = { black: [0.14, 0.13, 0.13], blue: [0.5, 0.54, 0.62], red: [0.92, 0.55, 0.28], brown: [0.45, 0.32, 0.22], cream: [0.95, 0.82, 0.62] };
+const BI = { ink: [0.022, 0.021, 0.024], black: [0.14, 0.13, 0.13], blue: [0.5, 0.54, 0.62], red: [0.92, 0.55, 0.28], brown: [0.45, 0.32, 0.22], cream: [0.95, 0.82, 0.62] };
 // g: m = body (coon long, short, sphynx, sphynx2), c = coat, p = pattern, t = quirks, h = height in meters
 const B = (name, m, c, p, t, h, unlock) => ({ name, g: { m, c, p, t: t || [], h }, unlock: unlock || { start: true } });
 const BREEDS = [
@@ -497,7 +497,7 @@ const BREEDS = [
   B('Aegean', 'short', 'white', 'bi:black', [], 0.46, { lvl: 8 }), B('European Shorthair', 'short', null, '', [], 0.48, { lvl: 8 }), B('Brazilian Shorthair', 'short', 'silver', '', [], 0.46, { lvl: 8 }),
   B('American Wirehair', 'short', 'ginger', 'bi:red', [], 0.47, { lvl: 8 }), B('Arabian Mau', 'short', 'cream', 'sl', ['long'], 0.47, { lvl: 9 }), B('York Chocolate', 'coon', 'chocolate', 'sl', [], 0.55, { lvl: 9 }),
   B('Chantilly-Tiffany', 'coon', 'chocolate', '', [], 0.54, { lvl: 9 }), B('Aphrodite Giant', 'coon', null, '', [], 0.68, { lvl: 9 }), B('Napoleon', 'coon', 'cream', '', ['short'], 0.4, { lvl: 10 }),
-  B('Tuxedo Cat', 'short', 'white', 'bi:black', [], 0.47, { lvl: 3 }),
+  B('Tuxedo Cat', 'short', 'white', 'bi:ink', [], 0.47, { lvl: 3 }),
   // discovered by mixing two breeds (real-world crosses)
   B('Himalayan', 'coon', 'cream', 'p:seal', ['flat'], 0.5, { cross: ['Persian', 'Siamese'] }), B('Exotic Shorthair', 'short', 'cream', 'sl', [], 0.45, { cross: ['Persian', 'American Shorthair'] }),
   B('Tonkinese', 'short', 'cream', 'p:choc', [], 0.46, { cross: ['Siamese', 'Burmese'] }), B('Ocicat', 'short', 'cinnamon', 'sp', [], 0.5, { cross: ['Siamese', 'Abyssinian'] }),
@@ -555,7 +555,7 @@ function genesMat(g) {
   const m = base.clone();
   if (g.c) m.map = recolor(base.map.image, C[g.c], { solid: p === 'sl', spots: p === 'sp', patches: p.startsWith('pt:') ? p.slice(3) : null });
   if (g.e && g.m === 'coon') m.map = eyeTint(m.map, base.map.image, g.e);
-  if (/^(p|bi|van):/.test(p)) m.vertexColors = true;
+  if (/^(p|bi|van|jx):/.test(p)) m.vertexColors = true;
   return (matCacheG[k] = m);
 }
 // darker points (Siamese) or white patches (tuxedo, Van) worked out from where each point sits on the body
@@ -571,6 +571,7 @@ function patternGeo(geo, m, p) {
     const face = smooth(0.74, 0.88, z) * smooth(0.38, 0.55, y), ears = smooth(0.84, 0.96, y), legs = 1 - smooth(0.12, 0.26, y), tail = (1 - smooth(0.14, 0.3, z)) * smooth(0.25, 0.4, y);
     let rgb;
     if (kind === 'p') { const e = Math.min(1, Math.max(face, ears, legs, tail)), pc = POINT[col]; rgb = [1 - e * (1 - pc[0]), 1 - e * (1 - pc[1]), 1 - e * (1 - pc[2])]; }
+    else if (kind === 'jx') { const white = Math.min(1, Math.max(legs * 0.95, smooth(0.6, 0.75, z) * (1 - smooth(0.35, 0.5, y)), smooth(0.86, 0.95, z) * (1 - smooth(0.52, 0.6, y)), smooth(0.93, 0.99, z) * smooth(0.55, 0.6, y) * (1 - smooth(0.66, 0.72, y)))), bc = BI[col]; rgb = bc.map(v => v + (1 - v) * white); }
     else if (kind === 'bi') { const white = Math.min(1, Math.max(legs * 0.95, smooth(0.6, 0.75, z) * (1 - smooth(0.35, 0.5, y)), smooth(0.9, 0.97, z) * (1 - smooth(0.5, 0.6, y)))), bc = BI[col]; rgb = bc.map(v => v + (1 - v) * white); }
     else { const colored = Math.min(1, Math.max(face * smooth(0.55, 0.65, y), ears, tail)), bc = BI[col]; rgb = bc.map(v => 1 - (1 - v) * colored); }
     out[i * 3] = rgb[0]; out[i * 3 + 1] = rgb[1]; out[i * 3 + 2] = rgb[2];
@@ -594,7 +595,7 @@ const Q_FOLD = new THREE.Quaternion().setFromEuler(new THREE.Euler(1.2, 0, 0)), 
 function makeCat(x) {
   const g = genesOf(x), src = CATM[g.m], t = g.t || [];
   const o = SkeletonUtils.clone(src.scene);
-  o.traverse(m => { if (m.isSkinnedMesh) { m.material = genesMat(g); if (/^(p|bi|van):/.test(g.p || '')) m.geometry = patternGeo(m.geometry, g.m, g.p); if (t.includes('notail') || t.includes('bob')) m.geometry = tailCut(m, g.m + '|' + (g.p || ''), t.includes('bob')); } });
+  o.traverse(m => { if (m.isSkinnedMesh) { m.material = genesMat(g); if (/^(p|bi|van|jx):/.test(g.p || '')) m.geometry = patternGeo(m.geometry, g.m, g.p); if (t.includes('notail') || t.includes('bob')) m.geometry = tailCut(m, g.m + '|' + (g.p || ''), t.includes('bob')); } });
   const inner = new THREE.Group(); inner.add(o); inner.scale.setScalar(g.h / nativeH[g.m]);
   if (t.includes('short')) inner.position.y = -g.h * 0.16; if (t.includes('long')) inner.position.y = g.h * 0.06;
   const grp = new THREE.Group(); grp.add(inner); grp.add(blob(0.5, 0.9));
@@ -641,7 +642,7 @@ const townCats = [];
 const MAX_CATS = 8;
 let visDist = 26;
 function spawnCat(i, x, z) {
-  if (townCats.length >= MAX_CATS) return;
+  if (townCats.filter(c => !c.family).length >= MAX_CATS) return;
   const bi = TOWN_BREEDS[i % TOWN_BREEDS.length], c = makeCat(bi); c.breedName = BREEDS[bi].name; c.obj.position.set(x, 0.06, z); c.obj.scale.setScalar(0.92 + (i % 3) * 0.06); scene.add(c.obj);
   const [name, line] = CAT_NAMES[i % CAT_NAMES.length]; c.name = name; c.line = line; c.lazy = c.still || i % 5 === 3;
   c.tx = x; c.tz = z; c.wait = Math.random() * 3; c.cd = 0; c.busy = 0;
@@ -658,6 +659,55 @@ function petCat(c) {
 }
 // house cats live in the Cat House from the start
 spawnCat(0, 14.5, 2.2); spawnCat(1, 19.5, 1.5); spawnCat(4, 12.2, -1.5);
+
+// ---------- Alice's real cats ----------
+const FAMILY = {
+  Jax: { g: { m: 'short', c: 'white', p: 'jx:ink', h: 0.48 }, line: "Mrrp! It's me, Jax!", note: 'tuxedo' },
+  Archer: { g: { m: 'short', c: 'archer', p: '', h: 0.5 }, line: 'Archer wants chin scratches!', note: 'tabby' },
+  Minnie: { g: { m: 'short', c: 'minnie', p: '', h: 0.37 }, line: 'Minnie is little but mighty!', note: 'little tabby' },
+  Taters: { g: { m: 'short', c: 'white', p: 'bi:ink', h: 0.46 }, line: 'Taters says hi, Alice!', passed: true },
+  Cosmo: { g: { m: 'short', c: null, p: '', h: 0.53 }, line: 'Cosmo loves a cozy lap!', passed: true },
+  Rusty: { g: { m: 'short', c: 'golden', p: '', h: 0.55 }, line: 'Rusty gives the best head bonks!', passed: true },
+  Otto: { g: { m: 'coon', c: 'black', p: 'sl', h: 0.55 }, line: 'Otto is the fluffiest!', passed: true },
+};
+function spawnFamily(name, x, z, opt = {}) {
+  const f = FAMILY[name], c = makeCat(f.g); c.family = true; c.breedName = name; c.name = name; c.line = f.line;
+  c.obj.position.set(x, opt.y ?? 0.06, z); c.obj.rotation.y = opt.rot ?? Math.random() * 6; (opt.parent || scene).add(c.obj);
+  c.lazy = !!opt.lazy; c.tx = x; c.tz = z; c.wait = Math.random() * 3; c.cd = 0; c.busy = 0;
+  const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.6, 0.9), hitMat), 0, 0.3, 0); c.obj.add(hit);
+  c.tag = bubble(opt.tag || name, 0.5); c.tag.position.y = 0.85; c.obj.add(c.tag);
+  pickable(hit, () => petCat(c));
+  if (c.lazy) c.play(opt.sleep ? 'sleep' : 'idle', 0);
+  if (!opt.parent) townCats.push(c);
+  return c;
+}
+// at home in the Cat House
+spawnFamily('Jax', 13.5, -2.5, { tag: "Jax (Alice's cat)" }); spawnFamily('Archer', 18.5, -1, { tag: "Archer (Alice's cat)" }); spawnFamily('Minnie', 15.5, 1.5, { tag: "Minnie (Alice's cat)" });
+// out and about in town
+spawnFamily('Taters', -6, -6.5); spawnFamily('Cosmo', 4, -7); spawnFamily('Rusty', -2, 2.5, { lazy: true, sleep: true }); spawnFamily('Otto', 7, 1.5);
+
+// the Rainbow Garden: a sunny spot where Taters, Cosmo, Rusty and Otto nap, with their names
+const garden = new THREE.Group(); garden.position.set(25, 0, -18); scene.add(garden);
+{ const gr = new THREE.Mesh(new THREE.CircleGeometry(5, 40), surface('leafy_grass', [5, 5], { color: 0xb6e88a })); gr.rotation.x = -Math.PI / 2; gr.position.y = 0.02; garden.add(gr); }
+['#ff4d4d', '#ff9a3d', '#ffd84d', '#5fd36a', '#4fb6ff', '#5b6bff', '#b36bff'].forEach((col, i) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(3.6 - i * 0.16, 0.08, 8, 48, Math.PI), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, roughness: 0.5 })); arc.position.set(0, 0, -3.4); garden.add(arc); });
+for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2, r = 4.4 + Math.random() * 0.4; garden.add(at(cyl(0.015, 0.015, 0.4, M(0x3a8a3a, 0.8), 5), Math.cos(a) * r, 0.2, Math.sin(a) * r)); garden.add(at(sph(0.09, M([0xff7eb6, 0xffd23f, 0xb388ff, 0xff4d6d, 0x7ad3ff][i % 5], 0.5)), Math.cos(a) * r, 0.42, Math.sin(a) * r)); }
+{ const bench = new THREE.Group(); bench.position.set(3.6, 0, 1.6); bench.rotation.y = -Math.PI / 2 - 0.4; garden.add(bench); bench.add(at(box(2.2, 0.1, 0.6, M(0xc8935a, 0.8)), 0, 0.5, 0)); bench.add(at(box(2.2, 0.5, 0.08, M(0xc8935a, 0.8)), 0, 0.8, -0.28)); [-1, 1].forEach(x => bench.add(at(box(0.08, 0.5, 0.5, M(0x6b4a2f, 0.8)), x, 0.25, 0))); }
+const gardenSign = bubble('Rainbow Garden', 1.6); gardenSign.position.set(0, 3.9, -3.4); garden.add(gardenSign);
+const gardenCats = [];
+[['Taters', -2.4, -0.6], ['Cosmo', -0.8, -1.2], ['Rusty', 0.8, -1.2], ['Otto', 2.4, -0.6]].forEach(([n, x, z], i) => {
+  const bed = at(cyl(0.5, 0.45, 0.16, M([0xff9ec4, 0x7ad3ff, 0xffd23f, 0xb388ff][i], 0.9), 24), x, 0.08, z); garden.add(bed);
+  const c = spawnFamily(n, x, z, { parent: garden, y: 0.16, rot: Math.atan2(-x, 3 - z), lazy: true, sleep: i % 2 === 0, tag: n });
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.015, 8, 24), new THREE.MeshStandardMaterial({ color: 0xffe27a, emissive: 0xffd23f, emissiveIntensity: 1.2 }));
+  halo.rotation.x = Math.PI / 2; halo.position.set(x, 0.85, z); garden.add(halo);
+  const sp = makeSparkle(18, 0.35, 0.04); sp.position.set(x, 0.5, z); garden.add(sp);
+  const plaque = bubble(n, 0.6); plaque.position.set(x, 0.38, z + 0.75); plaque.rotation.x = -0.5; garden.add(plaque);
+  c.tag.visible = false; gardenCats.push({ c, halo, sp, base: 0.85 });
+});
+function gardenTick(dt, t) {
+  camera.getWorldPosition(camWorld); if (camWorld.distanceTo(garden.position) > 30) return;
+  gardenCats.forEach((g, i) => { g.c.update(dt); g.halo.position.y = g.base + Math.sin(t * 1.5 + i) * 0.04; g.halo.rotation.z += dt; g.sp.material.opacity = 0.6 + Math.sin(t * 3 + i) * 0.4; g.sp.rotation.y += dt * 0.4;
+    if (g.c.busy > 0 && (g.c.busy -= dt) <= 0) g.c.play(i % 2 === 0 ? 'sleep' : 'idle'); });
+}
 
 // ---------- photo-real napping kittens (sitting models) ----------
 const sitBase = (() => { let m; A.kitSit.scene.traverse(o => { if (o.isMesh && !m) m = o.material; }); return m; })();
@@ -1378,11 +1428,11 @@ function makeCollar(r) {
   const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.TorusGeometry(r, r * 0.16, 10, 28), M(0xff4f9a, 0.45)));
   const bell = at(sph(r * 0.32, GOLD), 0, -r * 1.15, 0); g.add(bell); g.add(at(box(r * 0.5, r * 0.06, r * 0.06, M(0x6a4a10, 0.6)), 0, -r * 1.2, r * 0.3)); return g;
 }
-const glitterTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,220,250,0.9)'); g.addColorStop(1, 'rgba(255,200,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff'; x.fillRect(30, 4, 4, 56); x.fillRect(4, 30, 56, 4); return new THREE.CanvasTexture(c); })();
+function glitterTex() { return glitterTex.t || (glitterTex.t = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, '#fff'); g.addColorStop(0.25, 'rgba(255,220,250,0.9)'); g.addColorStop(1, 'rgba(255,200,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); x.fillStyle = '#fff'; x.fillRect(30, 4, 4, 56); x.fillRect(4, 30, 56, 4); return new THREE.CanvasTexture(c); })()); }
 function makeSparkle(n, r, size) {
   const P = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(r * (0.4 + Math.random() * 0.6)); P.set([v.x, v.y, v.z], i * 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: glitterTex, size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd6f6 }));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: glitterTex(), size, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd6f6 }));
   pts.userData.twinkle = true; return pts;
 }
 
@@ -1665,7 +1715,7 @@ renderer.setAnimationLoop(() => {
     // glide forward from paw steps, slowing down like padding to a stop
     if (walkVel.lengthSq() > 1e-4) { moveWithCollision(walkVel.x * dt, walkVel.z * dt); walkVel.multiplyScalar(Math.exp(-2.2 * dt)); if (walkVel.length() > 2.2) walkVel.setLength(2.2); }
   }
-  keepOut(); supportTick(dt); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
+  keepOut(); supportTick(dt); gardenTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
 
   // world animation
   fishCoins.forEach((f, i) => { f.obj.rotation.y += dt * 1.5; f.obj.position.y = 0.4 + Math.sin(t * 2 + i) * 0.08; });
