@@ -2852,7 +2852,7 @@ loadG('assets/fox.glb').then(gl => {
   gl.scene.traverse(m => { if (m.isMesh) { if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); m.material.flatShading = false; m.material.needsUpdate = true; } }); // the fox file has no normals: give it smooth shading
   const bb = new THREE.Box3().setFromObject(gl.scene), h = bb.max.y - bb.min.y;
   ['Ruby', 'Maple'].forEach((name, i) => {
-    const o = SkeletonUtils.clone(gl.scene), inner = new THREE.Group(); inner.add(o); inner.scale.setScalar(0.42 / h); if (i) inner.scale.multiplyScalar(0.85);
+    const o = SkeletonUtils.clone(gl.scene), inner = new THREE.Group(); inner.add(o); o.traverse(m => { if (m.isMesh) m.frustumCulled = false; }); /* its skinned bounds are wrong at this scale, so it was being culled */ inner.scale.setScalar(0.42 / h); if (i) inner.scale.multiplyScalar(0.85);
     const grp = new THREE.Group(); grp.add(inner); grp.add(blob(0.35, 0.8)); grp.position.copy(mw(FOXDEN.x - 1.5 - i, FOXDEN.z - 1.2)); scene.add(grp);
     const mixer = new THREE.AnimationMixer(o), acts = {}; gl.animations.forEach(a => acts[a.name] = mixer.clipAction(a));
     const MAP = { idle: 'Survey', walk: 'Walk', run: 'Run' };
