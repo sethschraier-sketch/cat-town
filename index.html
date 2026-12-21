@@ -1562,7 +1562,7 @@ function interact(rc) {
   if (mode === 'build' && selected?.wall) { if (houseWalls.includes(h.object)) buildShelf(h); else { sfx.nope(); say('Point at a wall inside the Cat House to add a shelf!'); } return; }
   if (mode === 'recycle' && h.object.userData.shelf) { removeShelf(h.object.userData.shelf); return; }
   if (mode === 'build' && (h.object === plaza || (h.object.userData.pick && plazaTile(h.point)))) { tryBuild(h.point); return; }
-  if (h.object.userData.pick) { h.object.userData.pick(); return; }
+  if (h.object.userData.pick) { h.object.userData.pick(h); return; }
 }
 
 // ---------- paw prints ----------
@@ -1637,6 +1637,9 @@ const WEAR = [
   { id: 'witch', name: 'Witch Hat', cost: 14, group: 'hat' },
   { id: 'bunny', name: 'Bunny Ears', cost: 12, group: 'hat' },
   { id: 'party', name: 'Party Hat', cost: 8, group: 'hat' },
+  { id: 'santa', name: 'Santa Hat', cost: 10, group: 'hat' },
+  { id: 'elf', name: 'Elf Hat', cost: 8, group: 'hat' },
+  { id: 'antlers', name: 'Reindeer Antlers', cost: 10, group: 'hat' },
 ];
 const WEAR_IDS = WEAR.map(w => w.id);
 const EYES = [
@@ -1753,6 +1756,16 @@ function makeHat(id, r) {
     const cone = at(new THREE.Mesh(new THREE.ConeGeometry(r * 1.0, r * 2.6, 24), purple), r * 0.1, r * 1.4, 0); cone.rotation.z = -0.18; g.add(cone); g.add(at(sph(r * 0.18, 0xffd23f), r * 0.32, r * 2.55, 0)); }
   if (id === 'party') { const t = cvTex(128, 128, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = ['#ff7eb6', '#7ad3ff', '#ffd23f', '#8be38b'][i % 4]; x.fillRect(0, i * 16, w, 16); } });
     g.add(at(new THREE.Mesh(new THREE.ConeGeometry(r * 0.9, r * 2.4, 24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })), 0, r * 1.2, 0)); g.add(at(sph(r * 0.3, 0xffffff), 0, r * 2.45, 0)); }
+  if (id === 'santa') { const red = M(0xd21f35, 0.8), white = M(0xffffff, 0.95);
+    { const b = at(new THREE.Mesh(new THREE.TorusGeometry(r * 1.0, r * 0.32, 10, 24), white), 0, r * 0.1, 0); b.rotation.x = Math.PI / 2; g.add(b); }
+    const c = at(new THREE.Mesh(new THREE.ConeGeometry(r * 1.0, r * 2.4, 20), red), r * 0.25, r * 1.2, 0); c.rotation.z = -0.45; g.add(c); g.add(at(sph(r * 0.3, white), r * 0.85, r * 2.1, 0)); }
+  if (id === 'elf') { const green = M(0x2a9a4a, 0.8);
+    { const b = at(new THREE.Mesh(new THREE.TorusGeometry(r * 0.95, r * 0.18, 8, 24), M(0xd21f35, 0.8)), 0, r * 0.05, 0); b.rotation.x = Math.PI / 2; g.add(b); }
+    const c = at(new THREE.Mesh(new THREE.ConeGeometry(r * 0.95, r * 2.8, 20), green), 0, r * 1.4, 0); c.rotation.z = -0.25; g.add(c); g.add(at(sph(r * 0.22, 0xffd23f), r * 0.6, r * 2.7, 0)); }
+  if (id === 'antlers') { const br = M(0x7a4a24, 0.8);
+    [-1, 1].forEach(sd => { const a = at(cyl(r * 0.12, r * 0.16, r * 1.8, br), sd * r * 0.55, r * 0.8, 0); a.rotation.z = -sd * 0.35; g.add(a);
+      [0.9, 1.4].forEach(y => { const b = at(cyl(r * 0.09, r * 0.11, r * 0.8, br), sd * r * (0.55 + y * 0.32), r * y, 0); b.rotation.z = -sd * 1.1; g.add(b); }); });
+    g.add(at(sph(r * 0.22, new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xff0000, emissiveIntensity: 0.6 })), 0, -r * 0.6, r * 1.1)); }
   if (id === 'bunny') { [-1, 1].forEach(sd => { const e = new THREE.Group(); e.position.set(sd * r * 0.6, 0, 0); e.rotation.z = -sd * 0.22;
       const outer = at(sph(r * 0.5, 0xfafafa), 0, r * 1.6, 0); outer.scale.set(1, 3.4, 0.45); e.add(outer);
       const inner = at(sph(r * 0.32, 0xffb6d0), 0, r * 1.6, r * 0.12); inner.scale.set(1, 3.6, 0.3); e.add(inner); g.add(e); }); }
@@ -1768,9 +1781,9 @@ function makeCape(w, l) { const geo = new THREE.PlaneGeometry(w, l, 8, 10); cons
   const g = new THREE.Group(); g.add(m); const star = at(new THREE.Mesh(new THREE.CircleGeometry(w * 0.16, 5), M(0xffd23f, 0.4)), 0, -l * 0.45, -0.004); star.rotation.y = Math.PI; m.add(star); return g; }
 let statueSkins = [];
 function buildLooks(k, hp, np) {
-  ['witch', 'bunny', 'party', 'bow', 'cape', 'glow'].forEach(id => statueBits[id]?.removeFromParent());
+  ['witch', 'bunny', 'party', 'santa', 'elf', 'antlers', 'bow', 'cape', 'glow'].forEach(id => statueBits[id]?.removeFromParent());
   const up = new THREE.Vector3(0, CROWN_UP * k * 0.6, 0);
-  for (const id of ['witch', 'bunny', 'party']) { statueBits[id] = makeHat(id, 0.05 * k); attachToNearestBone(statue.inner, statueBits[id], hp.clone().add(up)); }
+  for (const id of ['witch', 'bunny', 'party', 'santa', 'elf', 'antlers']) { statueBits[id] = makeHat(id, 0.05 * k); attachToNearestBone(statue.inner, statueBits[id], hp.clone().add(up)); }
   // tail bow: at the bone farthest from the head
   let tailEnd = null, far = 0; statue.inner.traverse(b => { if (b.isBone) { const v = b.getWorldPosition(new THREE.Vector3()), d = v.distanceTo(hp); if (/tail/i.test(b.name) && d > far) { far = d; tailEnd = v; } } });
   const fwd = hp.clone().sub(np).setY(0).normalize();
@@ -1813,21 +1826,21 @@ function drawCloset() {
   ctx.fillStyle = '#fff'; ctx.font = `700 64px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText("Alice's Closet", 50, 70);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.fillText(S.coins + ' fish', 1250, 70);
   WEAR.forEach((w, i) => {
-    const x = 40 + (i % 6) * 205, y = 112 + Math.floor(i / 6) * 146, own = has(w.id), on = wearing(w.id);
-    roundRect(ctx, x, y, 192, 132, 26, on ? '#ffd23f' : '#ffffff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 29px ${FONT}`; ctx.fillText(w.name, x + 96, y + 46);
-    ctx.font = `500 26px ${FONT}`; ctx.fillStyle = own ? '#5b2a86' : (S.coins >= w.cost ? '#2a8a3a' : '#c23a5a'); ctx.fillText(own ? (on ? 'Wearing it' : 'Put on') : 'Buy: ' + w.cost + ' fish', x + 96, y + 96);
-    menuButtons.push({ x, y, w: 192, h: 132, fn: () => {
+    const x = 40 + (i % 6) * 205, y = 108 + Math.floor(i / 6) * 108, own = has(w.id), on = wearing(w.id);
+    roundRect(ctx, x, y, 192, 98, 22, on ? '#ffd23f' : '#ffffff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 29px ${FONT}`; ctx.font = `700 ${w.name.length > 12 ? 22 : 27}px ${FONT}`; ctx.fillText(w.name, x + 96, y + 34);
+    ctx.font = `500 26px ${FONT}`; ctx.fillStyle = own ? '#5b2a86' : (S.coins >= w.cost ? '#2a8a3a' : '#c23a5a'); ctx.fillText(own ? (on ? 'Wearing it' : 'Put on') : 'Buy: ' + w.cost + ' fish', x + 96, y + 74);
+    menuButtons.push({ x, y, w: 192, h: 98, fn: () => {
       const putOn = () => { if (w.group) S.wear.on = S.wear.on.filter(z => (WEAR.find(q => q.id === z) || {}).group !== w.group); S.wear.on.push(w.id); };
       if (!own) { if (S.coins < w.cost) { sfx.nope(); say('Need ' + w.cost + ' fish coins for the ' + w.name + '.'); return; } S.coins -= w.cost; S.wear.own.push(w.id); putOn(); sfx.levelup(); toast('New: ' + w.name + '!', 'Look at your statue, Alice!'); }
       else if (on) S.wear.on = S.wear.on.filter(z => z !== w.id); else { putOn(); sfx.ding(); }
       save(); showWear(); if (statue) { statue.play('act-cute'); statue.busy = 2.5; } drawHud(); drawMenu(); } });
   });
-  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 44px ${FONT}`; ctx.fillText('Eye color', 50, 428);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 44px ${FONT}`; ctx.fillText('Eye color', 50, 460);
   EYES.forEach((ey, i) => {
-    const x = 40 + i * 246, y = 458, on = S.wear.eyes === ey.id;
+    const x = 40 + i * 246, y = 488, on = S.wear.eyes === ey.id;
     roundRect(ctx, x, y, 232, 140, 30, on ? '#ffd23f' : '#ffffff');
     ey.e.forEach((hex, j) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x + 80 + j * 72, y + 55, 30, 24, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a1d55'; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = hex; ctx.beginPath(); ctx.arc(x + 80 + j * 72, y + 55, 19, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(x + 80 + j * 72, y + 55, 5, 15, 0, 0, 7); ctx.fill(); });
-    ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 32px ${FONT}`; ctx.fillText(ey.name, x + 116, y + 120);
+    ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 32px ${FONT}`; ctx.fillText(ey.name, x + 116, y + 118);
     menuButtons.push({ x, y, w: 232, h: 140, fn: () => { selectEyes(ey.id); drawMenu(); } });
   });
   roundRect(ctx, 40, 650, 1220, 96, 48, '#7ad3ff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.fillText('Fur: ' + FUR[S.fur].name + ' (tap to change)', 650, 700);
@@ -2694,7 +2707,7 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  xmasTick(dt, t); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
@@ -3266,6 +3279,249 @@ const zoneLights = ZONES.map(([g]) => { const ls = []; g.traverse(o => { if (o.i
 { const zt = zoneTick; zoneTick = function (dt) { zt(dt); ZONES.forEach(([g], i) => zoneLights[i].forEach(l => { const want = g.visible ? l.userData.i0 : 0; if (l.intensity !== want) l.intensity = want; })); }; }
 window.__tut = { start: () => startTutorial(), state: () => tut && { step: tut.step }, zones: () => ZONES.map(z => z[0].visible) };
 
+// ---------- Christmas in Cat Town: snow, a giant tree to decorate, daily presents, snowmen, Santa Cat (Dec 1 to Jan 6) ----------
+const XNOW = new Date();
+const XMAS_ON = XNOW.getMonth() === 11 || (XNOW.getMonth() === 0 && XNOW.getDate() <= 6) || /xmas/.test(location.search);
+const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+if (!S.xmas) S.xmas = { orn: [], found: {}, star: false, snow: 0, snowStage: 0, santa: '' };
+const XC = new THREE.Vector3(-24, 0, -10); // Christmas Square, west of the start
+const xmas = new THREE.Group(); xmas.position.copy(XC); scene.add(xmas); xmas.visible = XMAS_ON;
+const xw = (x, z, y = 0) => new THREE.Vector3(XC.x + x, y, XC.z + z);
+
+// --- snowy ground: soft white drifts over the whole town
+const snowGround = (() => {
+  const t = cvTex(512, 512, (x, w, h) => { x.clearRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const cx = Math.random() * w, cy = Math.random() * h, r = 30 + Math.random() * 90, g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.6, 'rgba(250,252,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { x.save(); x.translate(ox, oy); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill(); x.restore(); } } }, [7, 7]);
+  const m = new THREE.Mesh(new THREE.CircleGeometry(57, 64), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.renderOrder = 1; scene.add(m); m.visible = XMAS_ON; return m; })();
+
+// --- falling snow around Alice
+const SNOW_N = 1400, SNOW_BOX = 14;
+const snow = (() => { const g = new THREE.BufferGeometry(), p = new Float32Array(SNOW_N * 3);
+  for (let i = 0; i < SNOW_N; i++) { p[i * 3] = (Math.random() - 0.5) * SNOW_BOX * 2; p[i * 3 + 1] = Math.random() * 9; p[i * 3 + 2] = (Math.random() - 0.5) * SNOW_BOX * 2; }
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTex, color: 0xffffff, size: 0.1, transparent: true, depthWrite: false, opacity: 0.95 }));
+  pts.frustumCulled = false; scene.add(pts); pts.visible = XMAS_ON; return pts; })();
+const snowAt = new THREE.Vector3();
+function snowTick(dt, t) {
+  const on = XMAS_ON && world === 'town'; snow.visible = on; snowGround.visible = on; if (!on) return;
+  camera.getWorldPosition(camWorld); snowAt.set(camWorld.x, 0, camWorld.z);
+  const p = snow.geometry.attributes.position.array;
+  for (let i = 0; i < SNOW_N; i++) { const j = i * 3;
+    p[j + 1] -= dt * (0.45 + (i % 7) * 0.05); p[j] += Math.sin(t * 0.7 + i) * dt * 0.12;
+    let x = p[j] - snowAt.x, z = p[j + 2] - snowAt.z;
+    if (p[j + 1] < 0 || Math.abs(x) > SNOW_BOX || Math.abs(z) > SNOW_BOX) { // recycle the flake above her
+      if (p[j + 1] < 0) p[j + 1] = 7 + Math.random() * 2;
+      if (Math.abs(x) > SNOW_BOX) x = -Math.sign(x) * (SNOW_BOX - 0.1); if (Math.abs(z) > SNOW_BOX) z = -Math.sign(z) * (SNOW_BOX - 0.1);
+      p[j] = snowAt.x + x; p[j + 2] = snowAt.z + z; } }
+  snow.geometry.attributes.position.needsUpdate = true;
+}
+
+// --- the giant tree
+const TREE_H = 6.4;
+const treeParts = [];
+{ const trunk = at(cyl(0.35, 0.45, 1.0, 0x6b4423), 0, 0.5, 0); xmas.add(trunk);
+  const green = M(0x1f6b3a, 0.85), green2 = M(0x2a8048, 0.85);
+  [[2.5, 2.0, 1.0], [2.05, 1.9, 2.2], [1.6, 1.7, 3.3], [1.1, 1.5, 4.3], [0.62, 1.2, 5.2]].forEach(([r, h, y], i) => {
+    const c = at(new THREE.Mesh(new THREE.ConeGeometry(r, h, 28, 1), i % 2 ? green2 : green), 0, y + h / 2, 0); xmas.add(c); treeParts.push(c); });
+  // snow on the branch tips
+  [[2.5, 1.0], [2.05, 2.2], [1.6, 3.3], [1.1, 4.3]].forEach(([r, y]) => { for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + y; const s = at(sph(0.16, 0xffffff), Math.cos(a) * r * 0.93, y + 0.06, Math.sin(a) * r * 0.93); s.scale.set(1.4, 0.45, 1.4); xmas.add(s); } });
+  addSolid(xmas, -0.7, -0.7, 0.7, 0.7, 2.6, false);
+  // a ring of wrapped presents under it
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3, r = 2.0 + (i % 2) * 0.35, s = 0.3 + (i % 3) * 0.12;
+    const b = at(box(s, s * 0.8, s, [0xd62839, 0x2a8a3a, 0x3d6fe8, 0xffd23f, 0xb388ff][i % 5]), Math.cos(a) * r, s * 0.4, Math.sin(a) * r); b.rotation.y = a; xmas.add(b);
+    const rb = at(box(s + 0.01, s * 0.82, s * 0.16, 0xffffff), Math.cos(a) * r, s * 0.4, Math.sin(a) * r); rb.rotation.y = a; xmas.add(rb); }
+}
+// fairy lights spiraling up the tree (one instanced mesh; they twinkle in four color groups)
+const fairyMats = [0xff4d6d, 0xffd23f, 0x7ad3ff, 0x8be38b].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.5, roughness: 0.4 }));
+{ const N = 160, geo = new THREE.SphereGeometry(0.055, 8, 6), per = fairyMats.map(m => new THREE.InstancedMesh(geo, m, N / 4)), cnt = [0, 0, 0, 0], mx = new THREE.Matrix4();
+  for (let i = 0; i < N; i++) { const f = i / N, y = 1.1 + f * 5.0, r = (1 - (y - 1.0) / (TREE_H - 0.8)) * 2.45 + 0.05, a = f * Math.PI * 2 * 7;
+    const k = i % 4; mx.makeTranslation(Math.cos(a) * r, y, Math.sin(a) * r); per[k].setMatrixAt(cnt[k]++, mx); }
+  per.forEach(m => xmas.add(m)); }
+// the star (it lights up once 10 ornaments are on the tree)
+const treeStar = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.17 : 0.4, a = i / 10 * Math.PI * 2 + Math.PI / 2; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.1, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03 }), new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffb000, emissiveIntensity: 0.2, metalness: 0.6, roughness: 0.3 }));
+  m.position.set(0, TREE_H + 0.15, -0.05); xmas.add(m); return m; })();
+const xsign = bubble('Christmas Square! Tap the ornament box, then tap the tree', 1.7); xsign.position.set(0, 3.0, 3.6); xmas.add(xsign);
+
+// --- ornaments: tap the box to pick one, tap the tree to hang it
+const ORN = [
+  { name: 'Red ball', make: () => new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), new THREE.MeshStandardMaterial({ color: 0xd62839, metalness: 0.6, roughness: 0.25 })) },
+  { name: 'Gold ball', make: () => new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), new THREE.MeshStandardMaterial({ color: 0xffc53d, metalness: 0.8, roughness: 0.2 })) },
+  { name: 'Blue ball', make: () => new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 10), new THREE.MeshStandardMaterial({ color: 0x3d8fe8, metalness: 0.6, roughness: 0.25 })) },
+  { name: 'Candy cane', make: () => { const t = cvTex(64, 64, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = '#e0283c'; for (let i = -2; i < 6; i++) { x.beginPath(); x.moveTo(i * 16, 0); x.lineTo(i * 16 + 8, 0); x.lineTo(i * 16 + 24, h); x.lineTo(i * 16 + 16, h); x.fill(); } });
+      const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.14, 0), new THREE.Vector3(0, 0.08, 0), new THREE.Vector3(0.05, 0.14, 0), new THREE.Vector3(0.1, 0.08, 0)]);
+      return new THREE.Mesh(new THREE.TubeGeometry(c, 16, 0.025, 8), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4 })); } },
+  { name: 'Cat face', make: () => { const t = cvTex(64, 64, (x, w, h) => { x.fillStyle = '#ff9a3c'; x.beginPath(); x.arc(32, 36, 22, 0, 7); x.fill(); x.beginPath(); x.moveTo(12, 26); x.lineTo(16, 4); x.lineTo(28, 16); x.fill(); x.beginPath(); x.moveTo(52, 26); x.lineTo(48, 4); x.lineTo(36, 16); x.fill();
+        x.fillStyle = '#3a1d55'; x.beginPath(); x.arc(24, 34, 3.5, 0, 7); x.arc(40, 34, 3.5, 0, 7); x.fill(); x.fillStyle = '#ff6fa0'; x.beginPath(); x.arc(32, 42, 3, 0, 7); x.fill(); });
+      return new THREE.Mesh(new THREE.CircleGeometry(0.13, 20), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide })); } },
+  { name: 'Snowflake', make: () => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0xe6f4ff, emissive: 0x9fd4ff, emissiveIntensity: 0.4 }); for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 0.02), m); b.rotation.z = i * Math.PI / 3; g.add(b); } return g; } },
+];
+let ornPick = 0; const ornHang = new THREE.Group(); xmas.add(ornHang);
+function hangOrnament(o) { const m = ORN[o[3]].make(); m.position.set(o[0], o[1], o[2]); m.lookAt(o[0] * 2, o[1], o[2] * 2); ornHang.add(m); }
+S.xmas.orn.forEach(hangOrnament);
+const ornBox = new THREE.Group(); ornBox.position.set(2.9, 0, 1.6); xmas.add(ornBox);
+ornBox.add(at(box(0.8, 0.4, 0.55, 0x8a5a2b), 0, 0.2, 0));
+const ornPreview = new THREE.Group(); ornPreview.position.set(0, 0.75, 0); ornBox.add(ornPreview);
+let ornLabel = null;
+function showOrnPick() { ornPreview.clear(); const m = ORN[ornPick].make(); m.scale.setScalar(2.2); ornPreview.add(m);
+  if (ornLabel) ornBox.remove(ornLabel); ornLabel = bubble('Ornament: ' + ORN[ornPick].name + ' (tap to change)', 1.1); ornLabel.position.set(0, 1.35, 0); ornBox.add(ornLabel); }
+showOrnPick();
+pickable(ornBox, () => { ornPick = (ornPick + 1) % ORN.length; showOrnPick(); sfx.ding(); });
+const _xl = new THREE.Vector3();
+function treeTapped(h) {
+  if (!h || !h.point) return;
+  if (S.xmas.orn.length >= 90) { say('The tree is full of ornaments! It looks amazing!'); return; }
+  xmas.worldToLocal(_xl.copy(h.point)); const r = Math.hypot(_xl.x, _xl.z), k = (r + 0.08) / Math.max(r, 0.01);
+  const o = [+(_xl.x * k).toFixed(3), +_xl.y.toFixed(3), +(_xl.z * k).toFixed(3), ornPick]; S.xmas.orn.push(o); hangOrnament(o);
+  sfx.ding(); const n = S.xmas.orn.length;
+  if (n === 10 && !S.xmas.star) { S.xmas.star = true; sfx.levelup(); gain(20, 20, 'The tree star lights up! 10 ornaments!'); }
+  else if (n === 25 || n === 50) gain(15, 15, n + ' ornaments on the tree!'); else say(n + ' ornament' + (n > 1 ? 's' : '') + ' on the tree!');
+  save();
+}
+treeParts.forEach(p => pickable(p, treeTapped));
+
+// --- build a snowman: tap the snow pile, one ball at a time
+const SNOW_SLOTS = [[-3.6, 2.4], [3.8, -2.6], [-3.4, -3.0], [4.4, 3.6], [-5.0, 0], [0.4, -5.0]];
+function makeSnowman(stage) { const g = new THREE.Group(), w = M(0xfbfdff, 0.9);
+  if (stage >= 1) g.add(at(sph(0.42, w), 0, 0.38, 0)); if (stage >= 2) g.add(at(sph(0.3, w), 0, 0.98, 0)); if (stage >= 3) g.add(at(sph(0.21, w), 0, 1.42, 0));
+  if (stage >= 4) { const n = at(new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.2, 10), M(0xff7a1a, 0.6)), 0, 1.42, 0.28); n.rotation.x = Math.PI / 2; g.add(n);
+    [-0.07, 0.07].forEach(x => g.add(at(sph(0.025, 0x222222), x, 1.5, 0.18)));
+    g.add(at(cyl(0.16, 0.16, 0.2, 0x222222), 0, 1.68, 0)); g.add(at(cyl(0.24, 0.24, 0.03, 0x222222), 0, 1.585, 0));
+    const sc = at(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 8, 20), M(0xd62839, 0.8)), 0, 1.22, 0); sc.rotation.x = Math.PI / 2; g.add(sc);
+    [-1, 1].forEach(sd => { const a = at(cyl(0.015, 0.02, 0.5, 0x6b4423), sd * 0.4, 1.05, 0); a.rotation.z = sd * 1.0; g.add(a); }); }
+  return g; }
+const snowmen = new THREE.Group(); xmas.add(snowmen);
+function drawSnowmen() { snowmen.clear(); const n = Math.min(S.xmas.snow, SNOW_SLOTS.length);
+  for (let i = 0; i < n; i++) { const s = makeSnowman(4); s.position.set(SNOW_SLOTS[i][0], 0, SNOW_SLOTS[i][1]); s.rotation.y = Math.atan2(-SNOW_SLOTS[i][0], -SNOW_SLOTS[i][1]) + Math.PI; snowmen.add(s); }
+  if (S.xmas.snowStage && n < SNOW_SLOTS.length) { const s = makeSnowman(S.xmas.snowStage); s.position.set(SNOW_SLOTS[n][0], 0, SNOW_SLOTS[n][1]); snowmen.add(s); } }
+drawSnowmen();
+const snowPile = new THREE.Group(); snowPile.position.set(-2.8, 0, 4.2); xmas.add(snowPile);
+{ const p = at(sph(0.6, M(0xffffff, 0.95)), 0, 0, 0); p.scale.set(1.3, 0.55, 1.1); snowPile.add(p); snowPile.add(at(sph(0.35, M(0xffffff, 0.95)), 0.5, 0.05, 0.2));
+  const t = bubble('Snow pile: tap to build a snowman!', 1.0); t.position.set(0, 0.9, 0); snowPile.add(t); }
+pickable(snowPile, () => {
+  if (S.xmas.snow >= SNOW_SLOTS.length) { say('Christmas Square is full of snowmen!'); return; }
+  S.xmas.snowStage++; noise(AC ? AC.currentTime : 0, 0.25, 0.25, 1800);
+  if (S.xmas.snowStage >= 4) { S.xmas.snowStage = 0; S.xmas.snow++; sfx.levelup(); gain(6, 8, 'You built a snowman!'); }
+  else say(['', 'A big snowball for the bottom!', 'Now the middle!', 'And a head! One more tap for the face and hat!'][S.xmas.snowStage]);
+  drawSnowmen(); save(); });
+
+// --- Santa Cat and his sleigh
+function makeSleigh() { const g = new THREE.Group(), red = M(0xc81d32, 0.5), gold = M(0xffc53d, 0.3, 0.7);
+  g.add(at(box(1.0, 0.45, 1.7, red), 0, 0.5, 0)); g.add(at(box(1.0, 0.7, 0.25, red), 0, 0.85, -0.75)); g.add(at(box(1.06, 0.06, 1.76, gold), 0, 0.74, 0));
+  [-0.45, 0.45].forEach(x => { g.add(at(box(0.05, 0.05, 2.0, gold), x, 0.05, 0.05)); const c = at(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.025, 6, 16, Math.PI), gold), x, 0.25, 1.05); c.rotation.y = Math.PI / 2; g.add(c);
+    [-0.5, 0.4].forEach(z => g.add(at(box(0.04, 0.3, 0.04, gold), x, 0.2, z))); });
+  const sack = at(sph(0.38, M(0x8a5a2b, 0.9)), 0, 1.0, -0.4); sack.scale.set(1, 1.2, 1); g.add(sack);
+  [0xd62839, 0x2a8a3a, 0x3d6fe8].forEach((c, i) => g.add(at(box(0.18, 0.18, 0.18, c), -0.15 + i * 0.15, 1.42 + (i % 2) * 0.05, -0.4)));
+  return g; }
+function makeReindeer(rudolph) { const g = new THREE.Group(), fur = M(0x8a5a35, 0.85), dark = M(0x4a2c18, 0.8);
+  const body = at(sph(0.3, fur), 0, 0.75, 0); body.scale.set(0.8, 0.75, 1.5); g.add(body);
+  [[-0.14, 0.3], [0.14, 0.3], [-0.14, -0.3], [0.14, -0.3]].forEach(([x, z]) => g.add(at(cyl(0.045, 0.04, 0.55, dark), x, 0.3, z)));
+  const neck = at(cyl(0.09, 0.12, 0.4, fur), 0, 1.0, 0.38); neck.rotation.x = 0.6; g.add(neck);
+  const head = at(sph(0.15, fur), 0, 1.2, 0.55); head.scale.set(0.85, 0.85, 1.3); g.add(head);
+  g.add(at(sph(rudolph ? 0.06 : 0.045, rudolph ? new THREE.MeshStandardMaterial({ color: 0xff1a1a, emissive: 0xff0000, emissiveIntensity: 1.2 }) : dark), 0, 1.18, 0.75));
+  [-1, 1].forEach(sd => { const a = at(cyl(0.015, 0.02, 0.32, dark), sd * 0.09, 1.42, 0.5); a.rotation.z = -sd * 0.4; g.add(a);
+    const b = at(cyl(0.012, 0.015, 0.16, dark), sd * 0.19, 1.52, 0.5); b.rotation.z = -sd * 1.2; g.add(b); });
+  return g; }
+function makeTeam() { const g = new THREE.Group(); g.add(makeSleigh()); [[0, 2.0, true], [-0.35, 3.1, false], [0.35, 3.1, false]].forEach(([x, z, r]) => g.add(at(makeReindeer(r), x, 0, z))); return g; }
+const parked = makeTeam(); parked.position.set(-4.6, 0, -1.4); parked.rotation.y = 0.5; xmas.add(parked);
+addSolid(xmas, -5.3, -2.4, -3.9, -0.4, 0.95, true);
+let santa = null, santaHat = null;
+function makeSantaCat() {
+  const bi = Math.max(0, BREEDS.findIndex(b => /orange|ginger|red/i.test(b.name)));
+  santa = makeCat(bi); santa.obj.position.set(-4.43, 0.72, -1.09); santa.obj.rotation.y = 0.5; xmas.add(santa.obj); santa.play('idle', 0); santa.update(0);
+  xmas.updateMatrixWorld(true); const h = new THREE.Box3().setFromObject(santa.obj), H = h.max.y - h.min.y, hp = santa.head.getWorldPosition(new THREE.Vector3());
+  santaHat = makeHat('santa', 0.05 * H / 0.62 * 2.0); attachToNearestBone(santa.inner, santaHat, hp.clone().add(new THREE.Vector3(0, 0.07 * H / 0.62, 0)));
+  const tag = bubble('Santa Cat: tap me!', 0.9); tag.position.set(0, 1.25, 0); santa.obj.add(tag); tag.scale.divideScalar(santa.obj.scale.x || 1);
+  const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 1.0), hitMat), 0, 0.4, 0); santa.obj.add(hit);
+  pickable(hit, () => {
+    santa.play('act-cute'); santa.busy = 2; sfx.meow(0.9); bells(1.2);
+    if (S.xmas.santa === dayKey()) { say('Santa Cat: Ho ho MEOW! Come back tomorrow for another surprise!'); return; }
+    S.xmas.santa = dayKey(); const gift = giveXmasWear(); gain(20, 20, 'Santa Cat: Ho ho MEOW! Merry Christmas, Alice!' + (gift ? ' (+ ' + gift + ')' : '')); save(); });
+}
+// flying sleigh: every few minutes it loops over the whole town with jingling bells
+const flyer = makeTeam(); flyer.visible = false; scene.add(flyer);
+let flyT = -60;
+function bells(vol = 0.6) { if (!AC) return; const t = AC.currentTime; for (let i = 0; i < 10; i++) { tone(2400 + Math.random() * 900, t + i * 0.07, 0.25, 'sine', 0.05 * vol); noise(t + i * 0.07, 0.06, 0.05 * vol, 6000); } }
+
+// --- daily presents hidden around town
+const PRESENT_SPOTS = [[2, 4], [-6, -2], [21, -6], [-12, 9], [-13, 14], [4, 19], [17, 18], [29, -9], [-16, -22], [8, -31], [-29, -2], [-20, -17], [31, 7], [-2, 33], [14, 35], [-9, 22], [24, 12], [-32, 10]];
+const presents = [];
+function seededPick(n) { const k = dayKey(); let h = 0; for (const ch of k) h = (h * 31 + ch.charCodeAt(0)) >>> 0; const idx = PRESENT_SPOTS.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { h = (h * 1103515245 + 12345) >>> 0; const j = h % (i + 1); [idx[i], idx[j]] = [idx[j], idx[i]]; } return idx.slice(0, n); }
+function freeSpot(x, z) { tmpV.set(x, 0.2, z); return !solids.some(s => s.on && s.bb.containsPoint(tmpV)); }
+function makePresent(c) { const g = new THREE.Group(), s = 0.34;
+  g.add(at(box(s, s * 0.85, s, c), 0, s * 0.43, 0)); g.add(at(box(s + 0.01, s * 0.87, s * 0.18, 0xffffff), 0, s * 0.43, 0)); g.add(at(box(s * 0.18, s * 0.87, s + 0.01, 0xffffff), 0, s * 0.43, 0));
+  [-1, 1].forEach(sd => { const l = at(sph(0.06, 0xffffff), sd * 0.06, s * 0.9, 0); l.scale.set(1.3, 0.7, 0.6); g.add(l); });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff3a0, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.scale.setScalar(0.9); sp.position.y = 0.2; g.add(sp);
+  return g; }
+function spawnPresents() {
+  presents.forEach(p => scene.remove(p.g)); presents.length = 0; if (!XMAS_ON) return;
+  const got = S.xmas.found[dayKey()] || 0; const picks = seededPick(6).filter(i => freeSpot(...PRESENT_SPOTS[i])).slice(0, 3);
+  picks.forEach((i, n) => { if (n < got) return; const [x, z] = PRESENT_SPOTS[i];
+    const g = makePresent([0xd62839, 0x2a8a3a, 0x3d6fe8][n]); g.position.set(x, 0.03, z); scene.add(g); const p = { g, n };
+    pickable(g, () => openPresent(p)); presents.push(p); });
+}
+const XWEAR = ['santa', 'elf', 'antlers'];
+function giveXmasWear() { const id = XWEAR.find(w => !S.wear.own.includes(w)); if (!id) return null; S.wear.own.push(id); if (typeof showWear === 'function') showWear(); return WEAR.find(w => w.id === id).name; }
+function openPresent(p) {
+  if (!presents.includes(p)) return; scene.remove(p.g); presents.splice(presents.indexOf(p), 1);
+  const k = dayKey(); S.xmas.found[k] = (S.xmas.found[k] || 0) + 1; bells(0.8); sfx.levelup();
+  const left = presents.length, wear = S.xmas.found[k] === 3 ? giveXmasWear() : null;
+  gain(10, 12, 'You found a present!' + (wear ? ' Inside: ' + wear + '!' : '') + (left ? ' ' + left + ' more hidden today.' : ' All 3 found today!'));
+  save();
+}
+spawnPresents();
+let presentDay = dayKey();
+
+// --- Jingle Bells (public domain) plays softly near the tree
+const JB = [[659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4], [698, 1], [698, 1], [698, 1.5], [698, 0.5], [698, 1], [659, 1], [659, 1], [659, 0.5], [659, 0.5],
+  [659, 1], [587, 1], [587, 1], [659, 1], [587, 2], [784, 2], [659, 1], [659, 1], [659, 2], [659, 1], [659, 1], [659, 2], [659, 1], [784, 1], [523, 1.5], [587, 0.5], [659, 4], [698, 1], [698, 1], [698, 1.5], [698, 0.5],
+  [698, 1], [659, 1], [659, 1], [659, 0.5], [659, 0.5], [784, 1], [784, 1], [698, 1], [587, 1], [523, 4]];
+let jbGain = null, jbNext = 0, jbI = 0, nearTree = false;
+function jingleTick() {
+  if (!AC) return; if (!jbGain) { jbGain = AC.createGain(); jbGain.gain.value = 0; jbGain.connect(master); }
+  camera.getWorldPosition(camWorld); const d = Math.hypot(camWorld.x - XC.x, camWorld.z - XC.z), want = XMAS_ON && world === 'town' && S.music && d < 13 && (typeof ytIdx === 'undefined' || ytIdx < 0);
+  if (want !== nearTree) { nearTree = want; jbGain.gain.setTargetAtTime(want ? 0.5 : 0, AC.currentTime, 0.4); musicGain.gain.setTargetAtTime(want ? 0 : (S.music && (typeof ytIdx === 'undefined' || ytIdx < 0) ? 0.1 : 0), AC.currentTime, 0.4); if (want) { jbNext = AC.currentTime + 0.3; jbI = 0; } }
+  if (!nearTree) return; const beat = 60 / 132;
+  while (jbNext < AC.currentTime + 0.4) { const [f, len] = JB[jbI]; tone(f, jbNext, beat * len * 0.9, 'triangle', 0.09, jbGain); tone(f / 2, jbNext, beat * len * 0.9, 'sine', 0.05, jbGain);
+    if (jbI % 2 === 0) { tone(2600, jbNext, 0.12, 'sine', 0.015, jbGain); } jbNext += beat * len; jbI = (jbI + 1) % JB.length; if (jbI === 0) jbNext += beat * 2; }
+}
+
+// --- kittens wear little elf hats in December
+const kitHats = new Map();
+function kittenHatsTick() { if (!XMAS_ON) return;
+  for (const k of kittens) { if (kitHats.has(k)) continue; const c = k.c; if (!c.head) continue;
+    c.obj.updateMatrixWorld(true); const s = c.obj.scale.x, H = 0.62 * s, hp = c.head.getWorldPosition(new THREE.Vector3()); if (!isFinite(hp.x)) continue;
+    const hat = makeHat('elf', 0.05 * H / 0.62 * 1.5); attachToNearestBone(c.inner, hat, hp.add(new THREE.Vector3(0, 0.06 * H / 0.62 * 1.5, 0))); kitHats.set(k, hat); } }
+
+// --- tick
+const xmasCull = new THREE.Vector3();
+function xmasTick(dt, t) {
+  if (!XMAS_ON) return;
+  snowTick(dt, t); jingleTick();
+  camera.getWorldPosition(xmasCull); const near = world === 'town' && (xmasCull.y > 3 || Math.hypot(xmasCull.x - XC.x, xmasCull.z - XC.z) < 45);
+  xmas.visible = near; presents.forEach(p => { p.g.visible = world === 'town'; p.g.rotation.y += dt * 0.8; p.g.position.y = 0.03 + Math.abs(Math.sin(t * 2 + p.n)) * 0.08; });
+  if (presentDay !== dayKey()) { presentDay = dayKey(); spawnPresents(); }
+  if (near) { fairyMats.forEach((m, i) => m.emissiveIntensity = 0.7 + 0.9 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.7)));
+    treeStar.rotation.y = t * 0.6; treeStar.material.emissiveIntensity = S.xmas.star ? 1.2 + Math.sin(t * 3) * 0.4 : 0.15; treeStar.visible = S.xmas.star || S.xmas.orn.length > 0;
+    if (!santa && A && A.cat) makeSantaCat(); if (santa) santa.update(dt); }
+  kittenHatsTick();
+  // the flying sleigh: one big loop over town every 4 minutes
+  flyT += dt; if (flyT > 240) flyT = 0;
+  const fly = world === 'town' && flyT >= 0 && flyT < 36; flyer.visible = fly;
+  if (fly) { const a = flyT / 36 * Math.PI * 2, R = 32; flyer.position.set(Math.cos(a) * R, 15 + Math.sin(a * 2) * 2, Math.sin(a) * R); flyer.rotation.y = -a; flyer.rotation.z = Math.sin(a * 2) * 0.1;
+    if (Math.floor(flyT * 2) !== Math.floor((flyT - dt) * 2)) { camera.getWorldPosition(camWorld); if (camWorld.distanceTo(flyer.position) < 30) bells(0.5); } }
+}
+{ const orig = travelSpots; travelSpots = function () { const L = orig(); if (XMAS_ON) L.splice(1, 0, ['Christmas Square', '#ff4d6d', () => [xw(0, 7.5), 0]]); return L; }; }
+window.__xmas = { on: XMAS_ON, tree: (x, y, z) => treeTapped({ point: xw(x, z, y) }), orn: () => S.xmas.orn.length, pick: () => { ornPick = (ornPick + 1) % ORN.length; showOrnPick(); return ORN[ornPick].name; },
+  snow: () => { snowPile.children[0].userData.pick(); return [S.xmas.snow, S.xmas.snowStage]; }, presents: () => presents.map(p => [+p.g.position.x.toFixed(1), +p.g.position.z.toFixed(1)]),
+  open: () => { const p = presents[0]; if (p) openPresent(p); return presents.length; }, santa: () => { if (!santa) return 'no santa'; santa.obj.traverse(o => { if (o.userData.pick && o.isMesh && o.material === hitMat) o.userData.pick(); }); return S.xmas.santa; },
+  fly: () => { flyT = 5; }, XC, wear: () => S.wear.own };
+
+
 // ---------- graphics: shadows near Alice, sharp textures, and an automatic step down if the headset lags ----------
 function setGfx(g, quiet) {
   S.gfx = g; save(); const G = GFX[g];
@@ -3293,7 +3549,7 @@ function gfxTick(dt) {
     if (renderer.shadowMap.enabled) setGfx('balanced', true); else { S.gfx = 'fast'; save(); }
     toast('Smoothing things out', 'Graphics turned down a notch so it runs smoothly'); }
 }
-window.__gfx = { set: g => setGfx(g, true), get: () => S.gfx, shadows: () => renderer.shadowMap.enabled, aniso: MAXA, info: () => ({ programs: renderer.info.programs.length, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
+window.__gfx = { top: (cx = 0, cz = 0, h = 60) => { ZONES.forEach(z => z[0].visible = true); const oc = new THREE.OrthographicCamera(-h * 16 / 9, h * 16 / 9, h, -h, 1, 300); oc.position.set(cx, 150, cz); oc.up.set(0, 0, -1); oc.lookAt(cx, 0, cz); const xr = renderer.xr.enabled; renderer.xr.enabled = false; renderer.render(scene, oc); renderer.xr.enabled = xr; }, set: g => setGfx(g, true), get: () => S.gfx, shadows: () => renderer.shadowMap.enabled, aniso: MAXA, info: () => ({ programs: renderer.info.programs.length, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 
 // ---------- wall climbing: pounce onto a wall or any tall side of something, then climb up it like a cat ----------
 let climb = null, wallAim = null, climbCheckT = 0;
