@@ -2710,7 +2710,7 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  xmasTick(dt, t); photoTick(dt); fishTick(dt, t); blocksTick(); mysteryTick(dt, t); mpTick(dt); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  xmasTick(dt, t); photoTick(dt); fishTick(dt, t); blocksTick(); mysteryTick(dt, t); mpTick(dt); detailTick(dt); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
@@ -3846,7 +3846,7 @@ function mysteryTick(dt, t) {
   for (const c of myst.clues) { c.g.visible = world === 'town'; c.lg.rotation.y = t * 1.5; c.lg.position.y = 0.55 + Math.sin(t * 2) * 0.06; }
 }
 window.__myst = { start: () => { mystCool = 0; startMystery(); return myst && { thief: myst.thief, clues: myst.clues.length, at: myst.cats.map(s => [s.name, +s.c.obj.position.x.toFixed(1), +s.c.obj.position.z.toFixed(1)]) }; },
-  clueAll: () => { while (myst && myst.clues.length) findClue(myst.clues[0]); return myst && myst.cleared; }, accuse: i => { if (myst) accuse(myst.cats[i]); return S.myst; }, thief: () => myst && myst.thief };
+  clueAll: () => { while (myst && myst.clues.length) findClue(myst.clues[0]); return myst && myst.cleared; }, accuse: i => { if (myst) accuse(myst.cats[i]); return S.myst; }, thief: () => myst && myst.thief, move: (i, x, z, r) => { if (myst) { myst.cats[i].c.obj.position.set(x, 0.06, z); if (r !== undefined) myst.cats[i].c.obj.rotation.y = r; } } };
 
 // ---------- Play with friends: private rooms with a 6-digit code. No chat, no voice: emotes only ----------
 const MP_NAMES = ['Alice', 'Luna', 'Milo', 'Coco', 'Ziggy', 'Pumpkin', 'Mochi', 'Pepper', 'Sunny', 'Willow', 'Biscuit', 'Shadow', 'Daisy', 'Ginger', 'Pickles', 'Nova'];
@@ -3981,6 +3981,31 @@ function drawFriends() {
 { const orig = drawMenu; drawMenu = function () { if (page === 'friends') return drawFriends(); return orig(); }; }
 window.__mp = { host: () => mpStart(true, String(100000 + Math.floor(Math.random() * 900000))), join: c => mpStart(false, String(c)), st: () => ({ status: MP.status, msg: MP.msg, code: MP.code, others: [...MP.others.values()].map(o => [o.name, +o.c.obj.position.x.toFixed(1), +o.c.obj.position.z.toFixed(1), o.hatId]), blocks: S.blocks.length }),
   emote: i => sendEmote(i), leave: () => mpLeave(false), open: () => openPage('friends'), keypad: () => { MP.keypadOn = true; drawMenu(); } };
+
+// ---------- Headset speed: far away, small decorations and the apartment's insides stop drawing (render layers, so nothing the game hides on purpose is touched) ----------
+const DETAIL_LAYER = 5; let detailSets = null, aptInside = null, detailT = 3;
+function initDetails() {
+  detailSets = []; const _s = new THREE.Sphere();
+  const zones = [...ZONES.map(([g, c]) => ({ g, c, far: 17 })), { g: xmas, c: XC, far: 18 }, { g: fpond, c: FP, far: 14 }, { g: bYard, c: BY, far: 16 }, { g: mBoard, c: mBoard.position, far: 14 }];
+  for (const z of zones) { const list = []; z.g.updateMatrixWorld(true);
+    z.g.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o.material === hitMat || o.userData.pick) return;
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); _s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (_s.radius < 0.32) list.push(o); });
+    detailSets.push({ ...z, list, hid: false }); }
+  // Dad's apartment: everything fully inside the walls (not the walls, roof or sign)
+  apt.updateMatrixWorld(true); const ab = new THREE.Box3().setFromObject(apt), inner = ab.clone().expandByVector(new THREE.Vector3(-0.35, 0, -0.35)), list = [], _b = new THREE.Box3();
+  inner.max.y -= 0.25;
+  apt.traverse(o => { if (!o.isMesh || o.isSkinnedMesh || o.material === hitMat || o.userData.pick) return; _b.setFromObject(o); if (inner.containsBox(_b)) list.push(o); });
+  aptInside = { box: ab.clone().expandByScalar(4), list, hid: false };
+}
+function setLayer(list, hide) { for (const o of list) o.layers.set(hide ? DETAIL_LAYER : 0); }
+function detailTick(dt) {
+  if ((detailT -= dt) > 0) return; detailT = 0.5; if (!detailSets) { initDetails(); }
+  camera.getWorldPosition(camWorld); const giant = camWorld.y > 3;
+  for (const z of detailSets) { const hide = !giant && Math.hypot(camWorld.x - z.c.x, camWorld.z - z.c.z) > z.far; if (hide !== z.hid) { z.hid = hide; setLayer(z.list, hide); } }
+  const hideApt = !aptInside.box.containsPoint(camWorld); if (hideApt !== aptInside.hid) { aptInside.hid = hideApt; setLayer(aptInside.list, hideApt); }
+}
+window.__detail = () => ({ zones: detailSets && detailSets.map(z => [z.list.length, z.hid]), apt: aptInside && [aptInside.list.length, aptInside.hid] });
+
 
 
 
