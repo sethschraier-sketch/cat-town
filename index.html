@@ -431,8 +431,8 @@ key.add(at(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.03, 0.03), GOLD), 0.06, 0
 key.rotation.x = -Math.PI / 2; key.position.set(0.3, 0.05, 0.05); couch.add(key);
 const keyHit = at(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.15, 0.25), hitMat), 0.3, 0.06, 0.05); couch.add(keyHit);
 key.visible = keyHit.visible = !S.hasKey;
-const keyGlow = new THREE.PointLight(0xffd36b, 0.6, 1.2); keyGlow.position.set(0.3, 0.15, 0.05); couch.add(keyGlow); keyGlow.visible = !S.hasKey;
-pickable(keyHit, () => { if (S.hasKey) return; S.hasKey = true; key.visible = keyHit.visible = keyGlow.visible = false; sfx.levelup(); toast('You found the SECRET KEY!', 'Find the locked door in the Cat House'); drawHud(); save(); });
+const keyGlow = new THREE.PointLight(0xffd36b, 0.6, 1.2); keyGlow.position.set(0.3, 0.15, 0.05); couch.add(keyGlow); if (S.hasKey) keyGlow.intensity = 0; /* intensity, not visible: changing the light count recompiles every shader */
+pickable(keyHit, () => { if (S.hasKey) return; S.hasKey = true; key.visible = keyHit.visible = false; keyGlow.intensity = 0; sfx.levelup(); toast('You found the SECRET KEY!', 'Find the locked door in the Cat House'); drawHud(); save(); });
 
 // ---------- secret door + box room (x 22..28, z -3..3) ----------
 const door = at(box(0.18, 2.4, 2.4, M(0x7a4b2a, 0.6)), 22, 1.2, 0); house.add(door); blockers.push(door);
@@ -765,7 +765,7 @@ aWall(13.17, 5.35, 13.17, 6.95, [[0.45, 1.3]]);            // Alice's closet doo
 aWall(7.07, 5.85, 7.07, 8.1, [[0, 2.25]]);                 // the arch into the living room (just its top)
 aWall(8.1, 5.63, 9.86, 5.63, [[0, 1.76]]);                 // the arch into the kitchen
 [[7.07, 6.97, 1.12, Math.PI / 2], [8.98, 5.63, 0.88, 0]].forEach(([x, z, r, ry]) => { const arc = new THREE.Mesh(new THREE.TorusGeometry(r, 0.07, 8, 28, Math.PI), wallInMat); arc.position.set(x, 2.1 - r * 0.25, z); arc.scale.y = 0.45; arc.rotation.y = ry; apt.add(arc); });
-[[3.0, 2.1], [3.5, 6.0], [9.3, 3.9], [8.2, 1.2], [8.8, 7.0], [11.9, 5.2], [6.5, 3.0], [11.9, 7.95]].forEach(([x, z]) => { const l = new THREE.PointLight(0xfff1dc, 3.5, 6.5); l.position.set(x, WH - 0.3, z); apt.add(l); A2(cyl(0.2, 0.2, 0.06, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d0, emissiveIntensity: 1 }), 20), x, WH - 0.04, z); });
+[[3.0, 2.1], [3.5, 6.0], [9.3, 3.9], [8.2, 1.2], [8.8, 7.0], [11.9, 5.2], [6.5, 3.0], [11.9, 7.95]].forEach(([x, z], li) => { if (li % 2 === 1) { const l = new THREE.PointLight(0xfff1dc, 6, 9); l.position.set(x, WH - 0.3, z); apt.add(l); } /* 4 real lights for 8 fixtures: every point light costs every pixel on the Quest */ A2(cyl(0.2, 0.2, 0.06, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d0, emissiveIntensity: 1 }), 20), x, WH - 0.04, z); });
 // windows on the straight walls
 windowOn(0.12, 1.55, 2.2, 0.85, 1.45, Math.PI / 2, { blinds: true, radiator: true }); windowOn(0.12, 1.55, 3.15, 0.85, 1.45, Math.PI / 2, { blinds: true });
 windowOn(5.3, 1.55, 0.22, 0.85, 1.45, 0, { blinds: true });
@@ -1547,7 +1547,7 @@ const ctrls = [0, 1].map(i => {
   c.addEventListener('squeezestart', () => { initAudio(); toggleMenu(); });
   return st;
 });
-function updatePaws() { pawMat.map = furTexture(FUR[S.fur].paw); pawMat.needsUpdate = true; ctrls.forEach(s => { s.band.material = M(tool().color, 0.3, 0.6); }); drawHud(); }
+function updatePaws() { pawMat.map = wearing('rainbow') ? rainbowTex : furTexture(FUR[S.fur].paw); pawMat.needsUpdate = true; ctrls.forEach(s => { s.band.material = M(tool().color, 0.3, 0.6); }); drawHud(); }
 function rayFrom(obj) { tmpM.identity().extractRotation(obj.matrixWorld); raycaster.ray.origin.setFromMatrixPosition(obj.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM); raycaster.far = 40; return raycaster; }
 
 function hitTest(rc) {
@@ -1629,8 +1629,16 @@ const WEAR = [
   { id: 'collar', name: 'Bell Collar', cost: 6 },
   { id: 'sparkle', name: 'Sparkly Fur', cost: 12 },
   { id: 'wings', name: 'Wings', cost: 18 },
-  { id: 'crown', name: 'Crown', cost: 25 },
+  { id: 'crown', name: 'Crown', cost: 25, group: 'hat' },
+  { id: 'rainbow', name: 'Rainbow Fur', cost: 20 },
+  { id: 'glow', name: 'Glowing Eyes', cost: 15 },
+  { id: 'bow', name: 'Tail Bow', cost: 8 },
+  { id: 'cape', name: 'Hero Cape', cost: 16 },
+  { id: 'witch', name: 'Witch Hat', cost: 14, group: 'hat' },
+  { id: 'bunny', name: 'Bunny Ears', cost: 12, group: 'hat' },
+  { id: 'party', name: 'Party Hat', cost: 8, group: 'hat' },
 ];
+const WEAR_IDS = WEAR.map(w => w.id);
 const EYES = [
   { id: 'odd', name: 'Blue + Green', e: ['#3d8fe8', '#3fbf4c'] },
   { id: 'blue', name: 'Blue', e: ['#3d8fe8', '#3d8fe8'] },
@@ -1707,13 +1715,15 @@ function buildStatue() {
   statueBits.wings?.removeFromParent(); statueBits.wings = makeWings(0.42); statueBits.wings.quaternion.copy(closet.getWorldQuaternion(new THREE.Quaternion()));
   attachToNearestBone(statue.inner, statueBits.wings, closet.localToWorld(new THREE.Vector3(0, 0.22 + WING_Y * k, WING_Z * k)));
   if (!statueBits.sparkle) { statueBits.sparkle = makeSparkle(70, 0.45, 0.05); statueBits.sparkle.position.set(0, 0.6, 0); closet.add(statueBits.sparkle); }
+  buildLooks(k, hp, np);
   showWear();
 }
 const CROWN_UP = 0.1, COLLAR_T = 0.3, WING_Y = 0.47, WING_Z = 0.16;
 function showWear() {
   if (!statue) return;
-  for (const id of ['crown', 'collar', 'wings', 'sparkle']) statueBits[id].visible = wearing(id);
+  for (const id of WEAR_IDS) if (statueBits[id]) statueBits[id].visible = wearing(id);
   myWings.visible = wearing('wings') && renderer.xr.isPresenting; mySparkle.forEach(p => p.visible = wearing('sparkle'));
+  showLooks();
 }
 pickable(mirror, () => openPage('closet')); pickable(closetSign, () => openPage('closet'));
 
@@ -1721,6 +1731,7 @@ pickable(mirror, () => openPage('closet')); pickable(closetSign, () => openPage(
 const myWings = makeWings(0.42); myWings.visible = false; scene.add(myWings); let bodyYaw = 0;
 const mySparkle = ctrls.map(s => { const p = makeSparkle(24, 0.09, 0.025); p.visible = false; s.paw.add(p); return p; });
 function wearTick(dt, t, moving) {
+  looksTick(dt, t, moving);
   if (statue) { statue.update(dt); if (statue.cur !== 'idle' && (statue.busy = (statue.busy || 0) - dt) < 0) statue.play('idle'); if (wearing('wings')) flapWings(statueBits.wings, t, 2.2); }
   if (myWings.visible) {
     camera.getWorldPosition(camWorld); const f = headForward(), hy = Math.atan2(-f.x, -f.z);
@@ -1729,6 +1740,69 @@ function wearTick(dt, t, moving) {
     flapWings(myWings, t, moving ? 9 : 2.5);
   }
   [statueBits.sparkle, ...mySparkle].forEach(p => { if (p && p.visible) { p.material.opacity = 0.6 + Math.sin(t * 7 + p.id) * 0.4; p.rotation.y += dt * 0.6; } });
+}
+// ---- more looks: rainbow fur, glowing eyes, tail bow, hero cape, hats ----
+const rainbowTex = cvTex(256, 256, (x, w, h) => { const C = ['#ff5a6e', '#ff9e4f', '#ffd23f', '#6fdc6a', '#4fb8ff', '#8a6bff', '#e06bff'];
+  for (let i = 0; i < 14; i++) { x.fillStyle = C[i % 7]; x.fillRect(0, i * h / 14, w, h / 14 + 1); }
+  for (let i = 0; i < 2500; i++) { x.fillStyle = 'rgba(255,255,255,' + Math.random() * 0.25 + ')'; x.fillRect(Math.random() * w, Math.random() * h, 1, 3 + Math.random() * 4); } }, [1, 1]);
+const rainbowMat = new THREE.MeshStandardMaterial({ map: rainbowTex, roughness: 0.85, emissive: 0x222222 });
+const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(255,255,255,0.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function makeHat(id, r) {
+  const g = new THREE.Group();
+  if (id === 'witch') { const purple = M(0x4a2370, 0.7); g.add(at(cyl(r * 2.3, r * 2.3, r * 0.12, purple, 28), 0, 0, 0)); g.add(at(cyl(r * 1.05, r * 1.05, r * 0.3, M(0xffd23f, 0.4), 24), 0, r * 0.2, 0));
+    const cone = at(new THREE.Mesh(new THREE.ConeGeometry(r * 1.0, r * 2.6, 24), purple), r * 0.1, r * 1.4, 0); cone.rotation.z = -0.18; g.add(cone); g.add(at(sph(r * 0.18, 0xffd23f), r * 0.32, r * 2.55, 0)); }
+  if (id === 'party') { const t = cvTex(128, 128, (x, w, h) => { for (let i = 0; i < 8; i++) { x.fillStyle = ['#ff7eb6', '#7ad3ff', '#ffd23f', '#8be38b'][i % 4]; x.fillRect(0, i * 16, w, 16); } });
+    g.add(at(new THREE.Mesh(new THREE.ConeGeometry(r * 0.9, r * 2.4, 24), new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })), 0, r * 1.2, 0)); g.add(at(sph(r * 0.3, 0xffffff), 0, r * 2.45, 0)); }
+  if (id === 'bunny') { [-1, 1].forEach(sd => { const e = new THREE.Group(); e.position.set(sd * r * 0.6, 0, 0); e.rotation.z = -sd * 0.22;
+      const outer = at(sph(r * 0.5, 0xfafafa), 0, r * 1.6, 0); outer.scale.set(1, 3.4, 0.45); e.add(outer);
+      const inner = at(sph(r * 0.32, 0xffb6d0), 0, r * 1.6, r * 0.12); inner.scale.set(1, 3.6, 0.3); e.add(inner); g.add(e); }); }
+  return g;
+}
+function makeBow(r) { const g = new THREE.Group(), pink = M(0xff4f9a, 0.5);
+  [-1, 1].forEach(sd => { const l = at(sph(r, pink), sd * r * 1.1, 0, 0); l.scale.set(1.3, 0.8, 0.5); g.add(l); const tail = at(box(r * 0.5, r * 1.6, r * 0.2, pink), sd * r * 0.5, -r * 1.2, 0); tail.rotation.z = sd * 0.4; g.add(tail); });
+  g.add(at(sph(r * 0.45, M(0xff79b8, 0.4)), 0, 0, 0)); return g; }
+function makeCape(w, l) { const geo = new THREE.PlaneGeometry(w, l, 8, 10); const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), y = pos.getY(i); pos.setZ(i, -Math.pow(Math.abs(x) / (w / 2), 2) * w * 0.35 + Math.sin(y * 18) * 0.004); }
+  geo.computeVertexNormals(); geo.translate(0, -l / 2, 0);
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe02a4a, roughness: 0.55, side: THREE.DoubleSide }));
+  const g = new THREE.Group(); g.add(m); const star = at(new THREE.Mesh(new THREE.CircleGeometry(w * 0.16, 5), M(0xffd23f, 0.4)), 0, -l * 0.45, -0.004); star.rotation.y = Math.PI; m.add(star); return g; }
+let statueSkins = [];
+function buildLooks(k, hp, np) {
+  ['witch', 'bunny', 'party', 'bow', 'cape', 'glow'].forEach(id => statueBits[id]?.removeFromParent());
+  const up = new THREE.Vector3(0, CROWN_UP * k * 0.6, 0);
+  for (const id of ['witch', 'bunny', 'party']) { statueBits[id] = makeHat(id, 0.05 * k); attachToNearestBone(statue.inner, statueBits[id], hp.clone().add(up)); }
+  // tail bow: at the bone farthest from the head
+  let tailEnd = null, far = 0; statue.inner.traverse(b => { if (b.isBone) { const v = b.getWorldPosition(new THREE.Vector3()), d = v.distanceTo(hp); if (/tail/i.test(b.name) && d > far) { far = d; tailEnd = v; } } });
+  const fwd = hp.clone().sub(np).setY(0).normalize();
+  if (!tailEnd) tailEnd = hp.clone().addScaledVector(fwd, -0.55);
+  const tailBase = (() => { let best = null, bd = 1e9; statue.inner.traverse(b => { if (b.isBone && /tail/i.test(b.name)) { const v = b.getWorldPosition(new THREE.Vector3()), d = v.distanceTo(hp); if (d < bd) { bd = d; best = v; } } }); return best || tailEnd; })();
+  statueBits.bow = makeBow(0.035); statueBits.bow.lookAt(statueBits.bow.position.clone().add(fwd)); attachToNearestBone(statue.inner, statueBits.bow, tailBase.clone().lerp(tailEnd, 0.15).add(new THREE.Vector3(0, 0.03, 0)));
+  // hero cape: tied at the neck, lying along her back
+  statueBits.cape = makeCape(0.26, 0.38); const capeAt = np.clone().addScaledVector(fwd, -0.02).add(new THREE.Vector3(0, 0.05, 0));
+  statueBits.cape.position.copy(capeAt); statueBits.cape.lookAt(capeAt.clone().add(new THREE.Vector3(0, 1, 0))); statueBits.cape.rotateZ(Math.atan2(fwd.x, fwd.z) + Math.PI); statueBits.cape.rotateX(-0.35);
+  { const c = statueBits.cape; scene.add(c); c.updateMatrixWorld(true); (statue.inner.getObjectByName('neck2') || statue.inner).attach(c); }
+  // glowing eyes: two soft lights just in front of the face
+  const side = new THREE.Vector3(fwd.z, 0, -fwd.x), eyes = new THREE.Group(); scene.add(eyes);
+  eyesNow().e.forEach((hex, i) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: hex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    sp.scale.setScalar(0.07); sp.position.copy(hp).addScaledVector(fwd, 0.075).addScaledVector(side, (i ? -1 : 1) * 0.032).add(new THREE.Vector3(0, 0.012, 0)); eyes.add(sp); });
+  eyes.updateMatrixWorld(true); attachToNearestBone(statue.inner, eyes, hp.clone()); statueBits.glow = eyes;
+  statueSkins = []; statue.obj.traverse(o => { if (o.isSkinnedMesh) statueSkins.push([o, o.material]); });
+}
+const myCape = makeCape(0.3, 0.42); myCape.visible = false; scene.add(myCape);
+const pawNormalMap = () => furTexture(FUR[S.fur].paw);
+function showLooks() {
+  const rb = wearing('rainbow'); statueSkins.forEach(([o, m]) => o.material = rb ? rainbowMat : m);
+  pawMat.map = rb ? rainbowTex : pawNormalMap(); pawMat.needsUpdate = true;
+  myCape.visible = wearing('cape') && renderer.xr.isPresenting;
+}
+function looksTick(dt, t, moving) {
+  if (wearing('rainbow')) rainbowTex.offset.y = (t * 0.08) % 1;
+  if (statueBits.glow && statueBits.glow.visible) statueBits.glow.children.forEach((sp, i) => sp.material.opacity = 0.75 + Math.sin(t * 3 + i) * 0.25);
+  if (statueBits.cape && wearing('cape')) statueBits.cape.children[0].rotation.x = Math.sin(t * 2) * 0.06;
+  if (myCape.visible) { camera.getWorldPosition(camWorld);
+    if (!myWings.visible) { const f = headForward(), hy = Math.atan2(-f.x, -f.z); let d = hy - bodyYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); bodyYaw += d * Math.min(1, dt * 2.2); }
+    myCape.position.set(camWorld.x + Math.sin(bodyYaw) * 0.07, camWorld.y - 0.1, camWorld.z + Math.cos(bodyYaw) * 0.07);
+    myCape.rotation.set(0, bodyYaw, 0); myCape.rotateX(0.25 + (moving ? 0.5 + Math.sin(t * 9) * 0.15 : Math.sin(t * 2) * 0.05)); }
 }
 function jingle() { if (!AC || !wearing('collar')) return; const t = AC.currentTime; [2637, 3136, 2794].forEach((f, i) => tone(f, t + i * 0.05, 0.25, 'sine', 0.06)); }
 function selectEyes(id) { S.wear.eyes = id; save(); buildStatue(); statue.play('act-cute'); statue.busy = 2.5; sfx.meow(1.4); }
@@ -1739,24 +1813,25 @@ function drawCloset() {
   ctx.fillStyle = '#fff'; ctx.font = `700 64px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText("Alice's Closet", 50, 70);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffd23f'; ctx.fillText(S.coins + ' fish', 1250, 70);
   WEAR.forEach((w, i) => {
-    const x = 40 + i * 308, y = 140, own = has(w.id), on = wearing(w.id);
-    roundRect(ctx, x, y, 290, 190, 30, on ? '#ffd23f' : '#ffffff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.fillText(w.name, x + 145, y + 62);
-    ctx.font = `500 34px ${FONT}`; ctx.fillStyle = own ? '#5b2a86' : (S.coins >= w.cost ? '#2a8a3a' : '#c23a5a'); ctx.fillText(own ? (on ? 'Wearing it' : 'Put on') : 'Buy: ' + w.cost + ' fish', x + 145, y + 130);
-    menuButtons.push({ x, y, w: 290, h: 190, fn: () => {
-      if (!own) { if (S.coins < w.cost) { sfx.nope(); say('Need ' + w.cost + ' fish coins for the ' + w.name + '.'); return; } S.coins -= w.cost; S.wear.own.push(w.id); S.wear.on.push(w.id); sfx.levelup(); toast('New: ' + w.name + '!', 'Look in the mirror, Alice!'); }
-      else if (on) S.wear.on = S.wear.on.filter(z => z !== w.id); else { S.wear.on.push(w.id); sfx.ding(); }
+    const x = 40 + (i % 6) * 205, y = 112 + Math.floor(i / 6) * 146, own = has(w.id), on = wearing(w.id);
+    roundRect(ctx, x, y, 192, 132, 26, on ? '#ffd23f' : '#ffffff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 29px ${FONT}`; ctx.fillText(w.name, x + 96, y + 46);
+    ctx.font = `500 26px ${FONT}`; ctx.fillStyle = own ? '#5b2a86' : (S.coins >= w.cost ? '#2a8a3a' : '#c23a5a'); ctx.fillText(own ? (on ? 'Wearing it' : 'Put on') : 'Buy: ' + w.cost + ' fish', x + 96, y + 96);
+    menuButtons.push({ x, y, w: 192, h: 132, fn: () => {
+      const putOn = () => { if (w.group) S.wear.on = S.wear.on.filter(z => (WEAR.find(q => q.id === z) || {}).group !== w.group); S.wear.on.push(w.id); };
+      if (!own) { if (S.coins < w.cost) { sfx.nope(); say('Need ' + w.cost + ' fish coins for the ' + w.name + '.'); return; } S.coins -= w.cost; S.wear.own.push(w.id); putOn(); sfx.levelup(); toast('New: ' + w.name + '!', 'Look at your statue, Alice!'); }
+      else if (on) S.wear.on = S.wear.on.filter(z => z !== w.id); else { putOn(); sfx.ding(); }
       save(); showWear(); if (statue) { statue.play('act-cute'); statue.busy = 2.5; } drawHud(); drawMenu(); } });
   });
-  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 44px ${FONT}`; ctx.fillText('Eye color', 50, 400);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 44px ${FONT}`; ctx.fillText('Eye color', 50, 428);
   EYES.forEach((ey, i) => {
-    const x = 40 + i * 246, y = 440, on = S.wear.eyes === ey.id;
-    roundRect(ctx, x, y, 232, 150, 30, on ? '#ffd23f' : '#ffffff');
+    const x = 40 + i * 246, y = 458, on = S.wear.eyes === ey.id;
+    roundRect(ctx, x, y, 232, 140, 30, on ? '#ffd23f' : '#ffffff');
     ey.e.forEach((hex, j) => { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x + 80 + j * 72, y + 55, 30, 24, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#3a1d55'; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = hex; ctx.beginPath(); ctx.arc(x + 80 + j * 72, y + 55, 19, 0, 7); ctx.fill(); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(x + 80 + j * 72, y + 55, 5, 15, 0, 0, 7); ctx.fill(); });
     ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 32px ${FONT}`; ctx.fillText(ey.name, x + 116, y + 120);
-    menuButtons.push({ x, y, w: 232, h: 150, fn: () => { selectEyes(ey.id); drawMenu(); } });
+    menuButtons.push({ x, y, w: 232, h: 140, fn: () => { selectEyes(ey.id); drawMenu(); } });
   });
-  roundRect(ctx, 40, 640, 1220, 96, 48, '#7ad3ff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.fillText('Fur: ' + FUR[S.fur].name + ' (tap to change)', 650, 690);
-  menuButtons.push({ x: 40, y: 640, w: 1220, h: 96, fn: () => { S.fur = (S.fur + 1) % FUR.length; updatePaws(); save(); drawMenu(); } });
+  roundRect(ctx, 40, 650, 1220, 96, 48, '#7ad3ff'); ctx.textAlign = 'center'; ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.fillText('Fur: ' + FUR[S.fur].name + ' (tap to change)', 650, 700);
+  menuButtons.push({ x: 40, y: 650, w: 1220, h: 96, fn: () => { S.fur = (S.fur + 1) % FUR.length; updatePaws(); save(); drawMenu(); } });
   [['Back', '#ffffff', () => { page = 'build'; drawMenu(); }], ['Close', '#ff7eb6', () => { menu.visible = false; mode = 'play'; }]].forEach(([t, c, fn], i) => {
     const x = 40 + i * 618; roundRect(ctx, x, 780, 598, 96, 48, c); ctx.fillStyle = '#3a1d55'; ctx.fillText(t, x + 299, 830); menuButtons.push({ x, y: 780, w: 598, h: 96, fn }); });
   menu.userData.tex.needsUpdate = true;
@@ -2619,10 +2694,577 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
+
+// ---------- kitten beds and toys: beds, scratching post, tunnel, cave, kitten tower, yarn balls, feather wand ----------
+const KP = new THREE.Group(); scene.add(KP);
+const KBEDS = [[-10.3, 6.2, 0xff9ec4], [-8.6, 6.25, 0x7ad3ff], [-13.2, 1.6, 0xffd23f], [-7.4, -0.35, 0x8be38b]].map(([x, z, col]) => {
+  const g = new THREE.Group(); g.position.set(x, 0.02, z); KP.add(g);
+  g.add(at(cyl(0.32, 0.34, 0.06, M(col, 0.9), 28), 0, 0.03, 0));
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.07, 10, 28), M(col, 0.95)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.08; g.add(rim);
+  g.add(at(cyl(0.26, 0.26, 0.04, M(0xffffff, 1), 24), 0, 0.07, 0));
+  pickable(g, () => kittenNapTime());
+  return { g, x, z, occ: 0 };
+});
+const KPOST = [-4.8, 6.3];
+{ const g = new THREE.Group(); g.position.set(KPOST[0], 0.02, KPOST[1]); KP.add(g);
+  g.add(at(box(0.5, 0.06, 0.5, 0xd8c09a), 0, 0.03, 0)); g.add(at(cyl(0.09, 0.09, 0.75, M(0xcbb38a, 1), 16), 0, 0.42, 0));
+  for (let i = 0; i < 9; i++) g.add(at(cyl(0.095, 0.095, 0.03, M(0xa88a5c, 1), 16), 0, 0.12 + i * 0.075, 0));
+  g.add(at(cyl(0.2, 0.2, 0.05, M(0xff9ec4, 0.9), 20), 0, 0.82, 0));
+  const ball = at(sph(0.04, 0xffd23f), 0.12, 0.62, 0); g.add(ball); g.add(at(cyl(0.004, 0.004, 0.18, 0xffffff, 4), 0.12, 0.74, 0)); g.userData.ball = ball; KP.userData.post = g; }
+const KTUN = [[-11.6, -0.3], [-9.6, -0.3]];
+{ const t = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 2.0, 20, 1, true, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x9a6bff, roughness: 0.6, side: THREE.DoubleSide }));
+  t.rotation.z = Math.PI / 2; t.rotation.x = Math.PI; t.position.set((KTUN[0][0] + KTUN[1][0]) / 2, 0.02, KTUN[0][1]); KP.add(t);
+  for (let i = 0; i <= 8; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.012, 6, 20, Math.PI), M(0xffd23f, 0.5)); r.rotation.y = Math.PI / 2; r.position.set(KTUN[0][0] + i * 0.25, 0.02, KTUN[0][1]); KP.add(r); } }
+const KCAVE = [-4.9, 0.7];
+{ const g = new THREE.Group(); g.position.set(KCAVE[0], 0.02, KCAVE[1]); KP.add(g);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 14, 0.5, Math.PI * 2 - 1.0, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc9a8ff, roughness: 1, side: THREE.DoubleSide })); dome.rotation.y = Math.PI / 2; g.add(dome);
+  g.add(at(cyl(0.34, 0.34, 0.04, M(0xffffff, 1), 24), 0, 0.02, 0));
+  [-1, 1].forEach(s => { const e = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.14, 4), M(0xc9a8ff, 1)); e.position.set(s * 0.17, 0.36, 0.05); g.add(e); }); }
+const KTOWER = [-5.3, 5.0], KT_H = [0.32, 0.6];
+{ const g = new THREE.Group(); g.position.set(KTOWER[0], 0.02, KTOWER[1]); KP.add(g);
+  g.add(at(box(0.6, 0.05, 0.6, 0xd8c09a), 0, 0.025, 0)); g.add(at(cyl(0.06, 0.06, 0.62, M(0xcbb38a, 1), 12), 0, 0.32, 0));
+  g.add(at(cyl(0.22, 0.22, 0.04, M(0x7ad3ff, 0.9), 20), 0.12, KT_H[0], 0.1)); g.add(at(cyl(0.2, 0.2, 0.04, M(0xff9ec4, 0.9), 20), -0.08, KT_H[1], -0.08)); }
+const kYarns = [[-9.6, 2.4, 0xff5a8a], [-8.2, 3.8, 0x5ab4ff]].map(([x, z, col]) => {
+  const y = new THREE.Group(); const b = sph(0.07, M(col, 0.9)); b.position.y = 0.07; y.add(b);
+  for (let i = 0; i < 4; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.071, 0.006, 6, 20), M(col, 0.7)); r.rotation.set(Math.random() * 3, Math.random() * 3, 0); r.position.y = 0.07; y.add(r); }
+  y.position.set(x, 0.02, z); KP.add(y); const o = { y, b, vx: 0, vz: 0 }; pickable(y, () => kickYarn(o, true)); return o; });
+const wand = new THREE.Group(); wand.position.set(-10.5, 0.02, 1.0); KP.add(wand);
+{ wand.add(at(cyl(0.12, 0.14, 0.04, M(0xffffff, 0.8), 16), 0, 0.02, 0)); const stick = new THREE.Group(); stick.position.y = 0.04; wand.add(stick);
+  const rod = at(cyl(0.008, 0.008, 0.7, M(0xffd23f, 0.5), 6), 0, 0.35, 0); stick.add(rod);
+  const fe = new THREE.Group(); fe.position.y = 0.72; stick.add(fe);
+  [0xff7eb6, 0x7ad3ff, 0xffd23f].forEach((c, i) => { const f = at(sph(0.035, M(c, 0.9)), 0, -0.05 - i * 0.03, 0); f.scale.set(0.5, 2.2, 0.25); f.rotation.z = (i - 1) * 0.4; fe.add(f); });
+  wand.userData.stick = stick; wand.userData.fe = fe; pickable(wand, () => waveWand()); }
+const kpSign = bubble('Kitten Playground: tap a toy or a bed!', 1.3); kpSign.position.set(-9, 1.35, -0.9); KP.add(kpSign);
+let wandT = 0;
+function kickYarn(o, byAlice) { const a = Math.random() * 7, sp = byAlice ? 2.2 : 1.1; o.vx = Math.cos(a) * sp; o.vz = Math.sin(a) * sp; if (byAlice) { sfx.pad(); say('Kittens! Chase the yarn!');
+  kittens.filter(k => !k.d.follow && !k.act && tummy(k.d) >= 25).sort((a2, b2) => a2.c.obj.position.distanceTo(o.y.position) - b2.c.obj.position.distanceTo(o.y.position)).slice(0, 3).forEach(k => { k.act = { kind: 'yarn', t: 5 + Math.random() * 3, yarn: o }; k.wait = 0; }); } }
+function waveWand() { wandT = 4; sfx.ding(); say('Swish swish! The kittens want the feather!'); kittens.filter(k => !k.d.follow && tummy(k.d) >= 25 && k.c.obj.position.distanceTo(wand.position) < 6).slice(0, 5).forEach((k, j) => { releaseAct(k); k.act = { kind: 'wand', t: 4, slot: j }; }); qAdd('play'); }
+function kittenNapTime() { sfx.purr(); say('Nap time, kittens!'); let n = 0; for (const k of kittens) { if (k.d.follow || n >= 8) continue; releaseAct(k); if (startBed(k)) n++; } }
+function releaseAct(k) { const a = k.act; if (!a) return; if (a.bed) a.bed.occ--; k.c.inner.rotation.set(0, 0, 0); k.c.obj.visible = true; k.c.obj.position.y = 0.03; k.act = null; }
+function startBed(k) { const b = KBEDS.filter(b => b.occ < 2).sort((p, q) => Math.hypot(p.x - k.c.obj.position.x, p.z - k.c.obj.position.z) - Math.hypot(q.x - k.c.obj.position.x, q.z - k.c.obj.position.z))[0]; if (!b) return false;
+  b.occ++; k.act = { kind: 'bed', bed: b, stage: 0, t: 12 + Math.random() * 10, ox: (b.occ - 1.5) * 0.18 }; return true; }
+function pickKittenAct(k) {
+  const r = Math.random();
+  if (r < 0.2) return startBed(k);
+  if (r < 0.32) { k.act = { kind: 'post', stage: 0, t: 4 }; return true; }
+  if (r < 0.44) { const fw = Math.random() < 0.5; k.act = { kind: 'tunnel', stage: 0, a: fw ? KTUN[0] : KTUN[1], b: fw ? KTUN[1] : KTUN[0] }; return true; }
+  if (r < 0.53) { k.act = { kind: 'cave', stage: 0, t: 6 + Math.random() * 5 }; return true; }
+  if (r < 0.65) { const y = kYarns[Math.floor(Math.random() * kYarns.length)]; kickYarn(y); k.act = { kind: 'yarn', t: 4 + Math.random() * 3, yarn: y }; return true; }
+  if (r < 0.76) { k.act = { kind: 'tower', stage: 0, t: 5 + Math.random() * 4 }; return true; }
+  return false;
+}
+function kittenActTick(k, c, dt, near) {
+  const a = k.act, o = c.obj, done = () => { releaseAct(k); k.wait = 1 + Math.random() * 2; c.play('idle'); };
+  if (a.kind === 'bed') {
+    if (a.stage === 0) { if (walkTo(c, a.bed.x + a.ox, a.bed.z, 0.45, dt)) { a.stage = 1; o.position.y = 0.09; o.rotation.y = Math.random() * 6; c.play('sleep'); } return; }
+    if ((a.t -= dt) <= 0) done(); return;
+  }
+  if (a.kind === 'post') {
+    const px = KPOST[0] - 0.32, pz = KPOST[1];
+    if (a.stage === 0) { if (walkTo(c, px, pz, 0.45, dt)) { a.stage = 1; o.rotation.y = Math.PI / 2; c.play('idle'); } return; }
+    a.t -= dt; c.inner.rotation.x = -0.75 + Math.sin(a.t * 14) * 0.08; // up on back legs, scratching
+    if (near && Math.random() < dt * 4) noise(AC ? AC.currentTime : 0, 0.07, 0.05, 2500);
+    if (a.t <= 0) done(); return;
+  }
+  if (a.kind === 'tunnel') {
+    if (a.stage === 0) { if (walkTo(c, a.a[0] + (a.a[0] < a.b[0] ? -0.3 : 0.3), a.a[1], 0.45, dt)) a.stage = 1; return; }
+    if (a.stage === 1) { if (walkTo(c, a.b[0] + (a.a[0] < a.b[0] ? 0.3 : -0.3), a.b[1], 1.2, dt)) done(); return; }
+  }
+  if (a.kind === 'cave') {
+    if (a.stage === 0) { if (walkTo(c, KCAVE[0], KCAVE[1] + 0.6, 0.45, dt)) a.stage = 1; return; }
+    if (a.stage === 1) { if (walkTo(c, KCAVE[0], KCAVE[1], 0.3, dt)) { a.stage = 2; c.play('sleep'); } return; }
+    if (a.stage === 2) { if ((a.t -= dt) <= 0) { a.stage = 3; c.play('walk'); } return; }
+    if (walkTo(c, KCAVE[0], KCAVE[1] + 0.8, 0.4, dt)) done(); return;
+  }
+  if (a.kind === 'yarn') { a.t -= dt; const y = a.yarn.y.position;
+    if (Math.hypot(y.x - o.position.x, y.z - o.position.z) < 0.25) { if (Math.random() < dt * 3) kickYarn(a.yarn); c.play('idle'); } else walkTo(c, y.x, y.z, 1.1, dt);
+    if (a.t <= 0) done(); return; }
+  if (a.kind === 'tower') {
+    if (a.stage === 0) { if (walkTo(c, KTOWER[0] + 0.12, KTOWER[1] + 0.45, 0.45, dt)) { a.stage = 1; a.j = 0; } return; }
+    if (a.stage === 1) { a.j += dt / 0.45; const p = Math.min(1, a.j); o.position.set(KTOWER[0] + 0.12, 0.03 + KT_H[0] * p + Math.sin(p * Math.PI) * 0.15, KTOWER[1] + 0.45 - 0.35 * p); if (p >= 1) { a.stage = 2; c.play('idle'); } return; }
+    if (a.stage === 2) { if ((a.t -= dt) <= 0) { a.stage = 3; a.j = 0; } return; }
+    a.j += dt / 0.4; const p = Math.min(1, a.j); o.position.set(KTOWER[0] + 0.12, KT_H[0] * (1 - p) + 0.03 + Math.sin(p * Math.PI) * 0.1, KTOWER[1] + 0.1 + 0.5 * p); if (p >= 1) done(); return;
+  }
+  if (a.kind === 'wand') { a.t -= dt; const ang = a.slot * 1.25, tx = wand.position.x + Math.cos(ang) * 0.45, tz = wand.position.z + Math.sin(ang) * 0.45;
+    if (walkTo(c, tx, tz, 0.9, dt)) { o.rotation.y = Math.atan2(wand.position.x - tx, wand.position.z - tz); o.position.y = 0.03 + Math.max(0, Math.sin(a.t * 6 + a.slot)) * 0.18; c.play('idle'); }
+    if (a.t <= 0) done(); return; }
+  done();
+}
+// the kittens' own wandering, now with toys and beds
+function kittenWander(k, c, i, dt, dist) {
+  if (k.act) { kittenActTick(k, c, dt, dist < 6); return; }
+  if (k.wait > 0) { k.wait -= dt; if (c.cur === 'walk' || c.cur === 'run') c.play('idle'); return; }
+  if (walkTo(c, k.tx, k.tz, 0.4, dt)) {
+    k.tx = NX0 + 1 + Math.random() * (NX1 - NX0 - 2); k.tz = NZ0 + 1 + Math.random() * (NZ1 - NZ0 - 2); k.wait = 1 + Math.random() * 4;
+    if (!pickKittenAct(k)) { if (Math.random() < 0.15) { c.play('sleep'); k.wait = 9; } else c.play('idle'); }
+  }
+}
+function kitPlayTick(dt, t) {
+  for (const y of kYarns) { const p = y.y.position; if (Math.abs(y.vx) + Math.abs(y.vz) > 0.01) { p.x += y.vx * dt; p.z += y.vz * dt; y.b.rotation.x += y.vz * dt / 0.07; y.b.rotation.z -= y.vx * dt / 0.07; const f = Math.pow(0.35, dt); y.vx *= f; y.vz *= f;
+      if (p.x < NX0 + 0.4 || p.x > NX1 - 0.4) { y.vx *= -1; p.x = Math.max(NX0 + 0.4, Math.min(NX1 - 0.4, p.x)); } if (p.z < NZ0 + 0.4 || p.z > NZ1 - 0.4) { y.vz *= -1; p.z = Math.max(NZ0 + 0.4, Math.min(NZ1 - 0.4, p.z)); } } }
+  const st = wand.userData.stick; if (wandT > 0) { wandT -= dt; st.rotation.z = Math.sin(t * 7) * 0.6; st.rotation.x = Math.cos(t * 5) * 0.3; } else { st.rotation.z *= 0.9; st.rotation.x *= 0.9; }
+  wand.userData.fe.rotation.y += dt * 2; const pb = KP.userData.post.userData.ball; pb.position.x = 0.12 + Math.sin(t * 2) * 0.03;
+}
+window.__kp = { acts: () => kittens.map(k => k.act && k.act.kind), nap: () => kittenNapTime(), yarn: () => kickYarn(kYarns[0], true), wand: () => waveWand(), beds: () => KBEDS.map(b => b.occ) };
+
+// ---------- Pet Meadow: foxes, songbirds, hamsters and puppies ----------
+const PM = new THREE.Vector3(24, 0, 25);
+const meadow = new THREE.Group(); meadow.position.copy(PM); scene.add(meadow);
+if (!S.pets) S.pets = { fox: 0, birds: 0, ham: 0, pup: 0 };
+{ // flower meadow ground patch and a white picket fence with a gap toward town
+  const g = new THREE.Mesh(new THREE.CircleGeometry(7.2, 48), M(0x8fd16a, 0.95)); g.rotation.x = -Math.PI / 2; g.position.y = 0.012; meadow.add(g);
+  for (let i = 0; i < 90; i++) { const a = Math.random() * 7, r = Math.sqrt(Math.random()) * 6.8; meadow.add(at(sph(0.035, [0xffffff, 0xffd23f, 0xff9ec4, 0xb388ff][i % 4]), Math.cos(a) * r, 0.05, Math.sin(a) * r)); }
+  for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; if (Math.abs(a - Math.PI * 1.25) < 0.22) continue; // gate faces the middle of town
+    const p = at(box(0.08, 0.5, 0.04, 0xffffff), Math.cos(a) * 7.4, 0.25, Math.sin(a) * 7.4); p.rotation.y = -a; meadow.add(p); }
+  [0.18, 0.38].forEach(y => { for (let i = 0; i < 64; i++) { const a = (i + 0.5) / 64 * Math.PI * 2; if (Math.abs(a - Math.PI * 1.25) < 0.26) continue; const r = at(box(0.74, 0.04, 0.02, 0xffffff), Math.cos(a) * 7.4, y, Math.sin(a) * 7.4); r.rotation.y = -a + Math.PI / 2; meadow.add(r); } });
+  const s = bubble('Pet Meadow', 1.0); s.position.set(Math.cos(Math.PI * 1.25) * 7.6, 1.3, Math.sin(Math.PI * 1.25) * 7.6); s.rotation.y = -Math.PI * 1.25 - Math.PI / 2; meadow.add(s);
+}
+const mw = (x, z) => new THREE.Vector3(PM.x + x, 0, PM.z + z);
+const petHearts = (obj, y) => { const h = bubble('\u2764 \u2764 \u2764', 0.4); h.position.y = y; obj.add(h); setTimeout(() => obj.remove(h), 1800); };
+
+// --- foxes
+const FOXDEN = new THREE.Vector3(3.6, 0, 3.4), foxes = [];
+{ const mound = new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), M(0x8a6a44, 1)); mound.scale.y = 0.55; mound.position.copy(FOXDEN); meadow.add(mound);
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.26, 20), M(0x1a120a, 1)); hole.position.set(FOXDEN.x - 0.62, 0.22, FOXDEN.z - 0.62); hole.lookAt(meadow.localToWorld(new THREE.Vector3(FOXDEN.x - 3, 0.2, FOXDEN.z - 3))); meadow.add(hole);
+  const log = at(cyl(0.16, 0.16, 1.4, M(0x7a5232, 0.95), 12), FOXDEN.x - 1.6, 0.16, FOXDEN.z + 0.4); log.rotation.z = Math.PI / 2; log.rotation.y = 0.6; meadow.add(log);
+  const s = bubble('Fox Den: tap a fox to give it a berry', 1.3); s.position.set(FOXDEN.x, 1.4, FOXDEN.z); meadow.add(s); }
+loadG('assets/fox.glb').then(gl => {
+  gl.scene.traverse(m => { if (m.isMesh) { if (!m.geometry.attributes.normal) m.geometry.computeVertexNormals(); m.material.flatShading = false; m.material.needsUpdate = true; } }); // the fox file has no normals: give it smooth shading
+  const bb = new THREE.Box3().setFromObject(gl.scene), h = bb.max.y - bb.min.y;
+  ['Ruby', 'Maple'].forEach((name, i) => {
+    const o = SkeletonUtils.clone(gl.scene), inner = new THREE.Group(); inner.add(o); inner.scale.setScalar(0.42 / h); if (i) inner.scale.multiplyScalar(0.85);
+    const grp = new THREE.Group(); grp.add(inner); grp.add(blob(0.35, 0.8)); grp.position.copy(mw(FOXDEN.x - 1.5 - i, FOXDEN.z - 1.2)); scene.add(grp);
+    const mixer = new THREE.AnimationMixer(o), acts = {}; gl.animations.forEach(a => acts[a.name] = mixer.clipAction(a));
+    const MAP = { idle: 'Survey', walk: 'Walk', run: 'Run' };
+    const c = { obj: grp, inner, mixer, cur: null, name };
+    c.play = (n, fade = 0.3) => { const k = MAP[n] || n; if (c.cur === k || !acts[k]) return; const nx = acts[k]; nx.reset().play(); if (c.cur) acts[c.cur].crossFadeTo(nx, fade, false); c.cur = k; };
+    c.update = dt => mixer.update(dt);
+    c.play('idle', 0);
+    const tag = bubble(name + ' the fox', 0.5); tag.position.y = 0.72; grp.add(tag); c.tag = tag;
+    const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.8), hitMat), 0, 0.25, 0); grp.add(hit);
+    const f = { c, tx: grp.position.x, tz: grp.position.z, wait: 1 + i, hop: 0, fed: 0 };
+    pickable(hit, () => { if (S.coins < 1) { sfx.nope(); say('A berry costs 1 fish coin!'); return; } S.coins -= 1; S.pets.fox++; f.hop = 1; f.wait = 2.5; sfx.ding(); petHearts(grp, 0.95); qAdd('pet');
+      say(name + (S.pets.fox > 4 ? ' loves you! Watch the fox pounce!' : ' ate the berry! Foxes pounce like cats!')); if (S.pets.fox === 5) gain(10, 15, 'You made friends with the foxes!'); save(); drawHud(); });
+    foxes.push(f);
+  });
+}).catch(() => {});
+function foxTick(dt, me) {
+  for (const f of foxes) { const c = f.c, o = c.obj, near = Math.hypot(me.x - o.position.x, me.z - o.position.z);
+    if (near > 22) continue; c.update(dt); c.tag.visible = near < 4; if (c.tag.visible) c.tag.lookAt(me);
+    if (f.hop > 0) { f.hop -= dt / 0.9; const p = 1 - Math.max(0, f.hop); o.position.y = Math.sin(p * Math.PI) * 0.45; c.inner.rotation.x = Math.sin(p * Math.PI * 2) * 0.5; c.play('idle'); if (f.hop <= 0) { o.position.y = 0; c.inner.rotation.x = 0; } continue; }
+    if (near < 1.2 && f.wait <= 0) { const a = Math.atan2(o.position.x - me.x, o.position.z - me.z); f.tx = o.position.x + Math.sin(a) * 2.2; f.tz = o.position.z + Math.cos(a) * 2.2; } // shy: trots away if Alice rushes in
+    if (f.wait > 0) { f.wait -= dt; c.play('idle'); o.rotation.y += (Math.atan2(me.x - o.position.x, me.z - o.position.z) - o.rotation.y) * Math.min(1, dt * 2) * (near < 5 ? 1 : 0); continue; }
+    const lx = f.tx - PM.x, lz = f.tz - PM.z; if (Math.hypot(lx, lz) > 6.5) { f.tx = PM.x + lx * 0.8; f.tz = PM.z + lz * 0.8; }
+    if (walkTo(c, f.tx, f.tz, near < 1.6 ? 1.6 : 0.55, dt)) { const a = Math.random() * 7, r = Math.random() * 5.5; f.tx = PM.x + Math.cos(a) * r; f.tz = PM.z + Math.sin(a) * r; f.wait = 2 + Math.random() * 4; }
+  }
+}
+
+// --- songbirds and a bird feeder
+const FEEDER = new THREE.Vector3(-3.4, 0, 2.6), birds = [];
+{ meadow.add(at(cyl(0.05, 0.06, 1.5, 0x8a5a2b), FEEDER.x, 0.75, FEEDER.z));
+  meadow.add(at(cyl(0.35, 0.35, 0.05, M(0xe8d2a8, 0.9), 16), FEEDER.x, 1.5, FEEDER.z)); meadow.add(at(cyl(0.36, 0.36, 0.04, M(0xc49a6c, 0.9), 16), FEEDER.x, 1.53, FEEDER.z));
+  const roof = at(new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.3, 4), M(0xff7eb6, 0.6)), FEEDER.x, 1.95, FEEDER.z); roof.rotation.y = Math.PI / 4; meadow.add(roof);
+  [-0.2, 0.2].forEach(x => meadow.add(at(cyl(0.015, 0.015, 0.35, 0x8a5a2b, 6), FEEDER.x + x, 1.72, FEEDER.z)));
+  for (let i = 0; i < 20; i++) meadow.add(at(sph(0.018, 0xd9b26a), FEEDER.x + (Math.random() - 0.5) * 0.5, 1.56, FEEDER.z + (Math.random() - 0.5) * 0.5));
+  const s = bubble('Bird Feeder: tap to scatter seeds', 1.2); s.position.set(FEEDER.x, 2.4, FEEDER.z); meadow.add(s);
+  const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.0, 0.9), hitMat), FEEDER.x, 1.0, FEEDER.z); meadow.add(hit); pickable(hit, () => scatterSeeds()); }
+const seeds = [];
+function makeBird(col) {
+  const g = new THREE.Group(), body = sph(0.06, M(col, 0.7)); body.scale.set(0.9, 0.85, 1.3); body.position.y = 0.07; g.add(body);
+  g.add(at(sph(0.045, M(col, 0.7)), 0, 0.12, 0.06)); const belly = at(sph(0.05, M(0xfff3d6, 0.8)), 0, 0.06, 0.03); belly.scale.set(0.8, 0.8, 1); g.add(belly);
+  const beak = at(new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.04, 6), M(0xffa020, 0.5)), 0, 0.12, 0.115); beak.rotation.x = Math.PI / 2; g.add(beak);
+  [-1, 1].forEach(s => g.add(at(sph(0.009, 0x111111), s * 0.024, 0.135, 0.09)));
+  const wings = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * 0.045, 0.09, 0); const m = at(sph(0.05, M(col, 0.6)), s * 0.03, 0, -0.01); m.scale.set(1.2, 0.25, 0.9); w.add(m); g.add(w); return w; });
+  const tail = at(box(0.05, 0.01, 0.07, M(col, 0.7)), 0, 0.08, -0.09); tail.rotation.x = -0.4; g.add(tail);
+  return { g, wings, state: 'ground', t: Math.random() * 3, tx: 0, tz: 0, ang: Math.random() * 7, h: 0 };
+}
+[0x4fa0ff, 0xff5a5a, 0xffd23f, 0x5ad08a, 0xb388ff].forEach((c, i) => { const b = makeBird(c); b.g.position.set(FEEDER.x + Math.cos(i) * 1.2, 0, FEEDER.z + Math.sin(i) * 1.2); meadow.add(b.g); birds.push(b); });
+function scatterSeeds() { sfx.pad(); S.pets.birds++; qAdd('pet'); say('Tweet tweet! The birds come down for seeds!'); save();
+  for (let i = 0; i < 14; i++) { const s = at(sph(0.02, 0xd9b26a), FEEDER.x + (Math.random() - 0.5) * 1.8, 0.03, FEEDER.z + 0.6 + (Math.random() - 0.5) * 1.4); meadow.add(s); seeds.push({ s, life: 25 }); }
+  birds.forEach(b => { if (b.state !== 'ground') { b.state = 'land'; } }); }
+function birdTick(dt, me, t) {
+  const ml = meadow.worldToLocal(tmpV.copy(me));
+  for (const b of birds) { b.t += dt; const p = b.g.position, dMe = Math.hypot(ml.x - p.x, ml.z - p.z);
+    const flap = s => b.wings.forEach((w, i) => w.rotation.z = (i ? -1 : 1) * Math.sin(t * s) * 0.9);
+    if (b.state === 'ground') { b.wings.forEach(w => w.rotation.z *= 0.8);
+      if (dMe < 1.4) { b.state = 'fly'; b.ang = Math.atan2(p.z - FEEDER.z, p.x - FEEDER.x); b.h = p.y; tone(2600 + Math.random() * 800, AC ? AC.currentTime : 0, 0.07, 'sine', 0.05); continue; }
+      if (b.t > 0.6) { b.t = 0; const sd = seeds.length ? seeds[Math.floor(Math.random() * seeds.length)].s.position : null;
+        if (sd && Math.random() < 0.6) { b.tx = sd.x; b.tz = sd.z; } else { b.tx = p.x + (Math.random() - 0.5) * 0.6; b.tz = p.z + (Math.random() - 0.5) * 0.6; } }
+      const dx = b.tx - p.x, dz = b.tz - p.z, d = Math.hypot(dx, dz);
+      if (d > 0.03) { p.x += dx / d * Math.min(d, 0.5 * dt); p.z += dz / d * Math.min(d, 0.5 * dt); p.y = Math.abs(Math.sin(b.t * 14)) * 0.03; b.g.rotation.y = Math.atan2(dx, dz); }
+      else { p.y = 0; b.g.rotation.x = Math.max(0, Math.sin(b.t * 9)) * 0.5; } // peck peck
+      if (Math.hypot(p.x - FEEDER.x, p.z - FEEDER.z) > 3) { b.tx = FEEDER.x; b.tz = FEEDER.z + 0.8; }
+      if (Math.random() < dt * 0.04) { b.state = 'fly'; b.ang = Math.atan2(p.z - FEEDER.z, p.x - FEEDER.x); b.h = 0; }
+      if (Math.random() < dt * 0.15) tone(3000 + Math.random() * 900, AC ? AC.currentTime : 0, 0.05, 'sine', dMe < 6 ? 0.04 : 0);
+    } else if (b.state === 'fly') { flap(28); b.g.rotation.x = 0; b.ang += dt * 1.1; b.h = Math.min(2.4, b.h + dt * 1.6);
+      const r = 2.2; p.set(FEEDER.x + Math.cos(b.ang) * r, b.h + Math.sin(b.t * 3) * 0.1, FEEDER.z + Math.sin(b.ang) * r); b.g.rotation.y = -b.ang;
+      if (b.t > 4 && Math.random() < dt * 0.5) { b.state = Math.random() < 0.5 ? 'perch' : 'land'; b.t = 0; }
+    } else if (b.state === 'perch' || b.state === 'land') { flap(24); const tx = b.state === 'perch' ? FEEDER.x + Math.cos(b.ang) * 0.3 : FEEDER.x + Math.cos(b.ang) * 1.1, ty = b.state === 'perch' ? 1.56 : 0, tz = b.state === 'perch' ? FEEDER.z + Math.sin(b.ang) * 0.3 : FEEDER.z + 0.6 + Math.sin(b.ang) * 0.9;
+      const dx = tx - p.x, dy = ty - p.y, dz = tz - p.z, d = Math.hypot(dx, dy, dz);
+      if (d < 0.05) { p.set(tx, ty, tz); b.state = ty > 0 ? 'sit' : 'ground'; b.t = 0; } else { p.x += dx / d * Math.min(d, 1.6 * dt); p.y += dy / d * Math.min(d, 1.6 * dt); p.z += dz / d * Math.min(d, 1.6 * dt); b.g.rotation.y = Math.atan2(dx, dz); }
+    } else if (b.state === 'sit') { b.wings.forEach(w => w.rotation.z *= 0.8); b.g.rotation.x = Math.max(0, Math.sin(b.t * 7)) * 0.4; if (b.t > 6 + Math.random() * 6 || dMe < 0.9) { b.state = 'fly'; b.h = p.y; b.t = 0; } }
+  }
+  for (let i = seeds.length - 1; i >= 0; i--) { if ((seeds[i].life -= dt) <= 0) { meadow.remove(seeds[i].s); seeds.splice(i, 1); } }
+}
+
+// --- hamsters in a glass habitat
+const HAB = new THREE.Vector3(-3.2, 0, -2.6), hamsters = [];
+let wheelSpin = 0.4, zoomT = 0;
+const habitat = new THREE.Group(); habitat.position.copy(HAB); meadow.add(habitat);
+{ habitat.add(at(box(1.8, 0.6, 1.1, 0xd8c09a), 0, 0.3, 0));
+  const glass = new THREE.MeshStandardMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.25, roughness: 0.05 });
+  habitat.add(at(box(1.7, 0.02, 1.0, M(0xf3e3c3, 1)), 0, 0.62, 0));
+  for (const [x, z, w, d] of [[0, -0.5, 1.7, 0.02], [0, 0.5, 1.7, 0.02], [-0.85, 0, 0.02, 1.0], [0.85, 0, 0.02, 1.0]]) habitat.add(at(box(w, 0.45, d, glass), x, 0.85, z));
+  for (let i = 0; i < 60; i++) habitat.add(at(sph(0.02, 0xf0d9a0), (Math.random() - 0.5) * 1.6, 0.635, (Math.random() - 0.5) * 0.9));
+  const wheel = new THREE.Group(); wheel.position.set(0.45, 0.86, -0.1); habitat.add(wheel);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 8, 28), M(0xff7eb6, 0.4)); wheel.add(rim); const rim2 = rim.clone(); rim2.position.z = 0.12; wheel.add(rim2);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const bar = at(cyl(0.005, 0.005, 0.12, 0xffffff, 4), Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0.06); bar.rotation.x = Math.PI / 2; wheel.add(bar); }
+  habitat.add(at(cyl(0.012, 0.012, 0.24, 0xcccccc, 6), 0.45, 0.74, -0.04)); habitat.userData.wheel = wheel;
+  const house = at(box(0.3, 0.2, 0.25, 0xffd23f), -0.5, 0.73, 0.15); habitat.add(house); habitat.add(at(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.14, 4), M(0xff7eb6, 0.6)), -0.5, 0.9, 0.15));
+  const tube = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 10, 20, Math.PI), new THREE.MeshStandardMaterial({ color: 0x8be3ff, transparent: true, opacity: 0.45 })); tube.position.set(-0.1, 1.06, -0.3); habitat.add(tube);
+  habitat.add(at(cyl(0.06, 0.06, 0.03, M(0xffffff, 0.6), 12), 0.05, 0.645, 0.3));
+  const s = bubble('Hamster House: tap for wheel zoomies', 1.2); s.position.set(0, 1.55, 0); habitat.add(s);
+  const hit = at(new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 1.1), hitMat), 0, 0.6, 0); habitat.add(hit);
+  pickable(hit, () => { zoomT = 5; S.pets.ham++; qAdd('pet'); save(); sfx.ding(); say('Squeak! ZOOMIES!'); }); }
+function makeHamster(col) {
+  const g = new THREE.Group(), fur = M(col, 0.95), body = sph(0.07, fur); body.scale.set(1, 0.85, 1.2); body.position.y = 0.06; g.add(body);
+  const belly = at(sph(0.06, M(0xfff6e8, 1)), 0, 0.05, 0.02); belly.scale.set(0.9, 0.7, 1.1); g.add(belly);
+  [-1, 1].forEach(s => { g.add(at(sph(0.02, M(0xffc0d0, 0.8)), s * 0.035, 0.115, 0.04)); g.add(at(sph(0.009, 0x111111), s * 0.028, 0.08, 0.075)); const ch = at(sph(0.022, fur), s * 0.04, 0.055, 0.055); g.add(ch); });
+  g.add(at(sph(0.008, 0xff8fb0), 0, 0.065, 0.088)); return { g, t: Math.random() * 5, tx: 0, tz: 0 };
+}
+[0xe8a95a, 0xf2f0ea].forEach((c, i) => { const h = makeHamster(c); h.g.position.set(-0.3 + i * 0.3, 0.63, 0.1); habitat.add(h.g); hamsters.push(h); });
+function hamTick(dt, t) {
+  const sp = zoomT > 0 ? 9 : 2.2; if (zoomT > 0) zoomT -= dt;
+  habitat.userData.wheel.rotation.z -= dt * sp;
+  const runner = hamsters[0]; runner.g.position.set(0.45, 0.68, -0.04); runner.g.rotation.y = Math.PI / 2; runner.g.position.y = 0.68 + Math.abs(Math.sin(t * sp * 2)) * 0.012;
+  const h = hamsters[1]; h.t += dt; const p = h.g.position;
+  if (h.t > 2) { h.t = 0; h.tx = -0.7 + Math.random() * 0.9; h.tz = -0.35 + Math.random() * 0.7; }
+  const dx = h.tx - p.x, dz = h.tz - p.z, d = Math.hypot(dx, dz); if (d > 0.02) { p.x += dx / d * Math.min(d, 0.25 * dt); p.z += dz / d * Math.min(d, 0.25 * dt); h.g.rotation.y = Math.atan2(dx, dz); p.y = 0.63 + Math.abs(Math.sin(t * 16)) * 0.006; }
+  else h.g.rotation.x = Math.sin(t * 10) * 0.08; // nibbling
+}
+
+// --- puppies that play fetch
+const pups = []; const fetchBall = at(sph(0.06, M(0xffe14d, 0.5)), 0.5, 0.06, -3.6); meadow.add(fetchBall);
+let ballV = null;
+{ const s = bubble('Puppies! Tap the ball to play fetch', 1.3); s.position.set(1.2, 1.1, -4.4); meadow.add(s);
+  const hit = at(new THREE.Mesh(new THREE.SphereGeometry(0.25, 8, 6), hitMat), 0, 0, 0); fetchBall.add(hit);
+  pickable(hit, () => { const a = Math.random() * 7; ballV = new THREE.Vector3(Math.cos(a) * 3.2, 3.2, Math.sin(a) * 3.2); S.pets.pup++; qAdd('pet'); save(); sfx.pad(); say('Fetch! Go get it, puppies!'); pups.forEach(p => { p.state = 'chase'; }); }); }
+[0, 1].forEach(i => { const p = makePuppy(true); p.g.scale.setScalar(0.8); p.g.position.set(-0.4 + i * 1.6, 0, -3.2); meadow.add(p.g); p.state = 'idle'; p.home = new THREE.Vector3(-0.4 + i * 1.6, 0, -3.2); pups.push(p); });
+function pupTick(dt, t, me) {
+  if (ballV) { fetchBall.position.addScaledVector(ballV, dt); ballV.y -= 9.8 * dt; const bp = fetchBall.position;
+    if (bp.y < 0.06) { bp.y = 0.06; ballV.y *= -0.45; ballV.x *= 0.7; ballV.z *= 0.7; if (Math.abs(ballV.y) < 0.4 && Math.hypot(ballV.x, ballV.z) < 0.2) ballV = null; }
+    const r = Math.hypot(bp.x, bp.z); if (r > 6.6) { bp.x *= 6.6 / r; bp.z *= 6.6 / r; if (ballV) { ballV.x *= -0.5; ballV.z *= -0.5; } } }
+  const ml = meadow.worldToLocal(tmpV.copy(me));
+  pups.forEach((p, i) => { const g = p.g, pos = g.position; p.t += dt;
+    let tx = pos.x, tz = pos.z, spd = 0;
+    if (p.state === 'chase') { tx = fetchBall.position.x; tz = fetchBall.position.z; spd = 2.0;
+      if (Math.hypot(tx - pos.x, tz - pos.z) < 0.3 && !ballV) { pups.forEach(q => q.state = q === p ? 'bring' : 'idle'); p.state = 'bring'; } }
+    else if (p.state === 'bring') { fetchBall.position.set(pos.x + Math.sin(g.rotation.y) * 0.3, 0.22, pos.z + Math.cos(g.rotation.y) * 0.3); tx = ml.x; tz = ml.z; spd = 1.4;
+      if (Math.hypot(tx - pos.x, tz - pos.z) < 0.7) { p.state = 'idle'; fetchBall.position.set(pos.x + Math.sin(g.rotation.y) * 0.4, 0.06, pos.z + Math.cos(g.rotation.y) * 0.4); say('The puppy brought the ball back! Throw it again!'); sfx.ding(); } }
+    else { tx = p.home.x + Math.sin(p.t * 0.4 + i) * 0.6; tz = p.home.z + Math.cos(p.t * 0.3 + i) * 0.4; spd = 0.4; }
+    const dx = tx - pos.x, dz = tz - pos.z, d = Math.hypot(dx, dz); const moving = d > 0.05;
+    if (moving) { pos.x += dx / d * Math.min(d, spd * dt); pos.z += dz / d * Math.min(d, spd * dt); g.rotation.y = Math.atan2(dx, dz); }
+    p.legs.forEach((L, k) => L.rotation.x = moving ? Math.sin(t * (spd > 1 ? 16 : 8) + (k % 2) * Math.PI + (k > 1 ? 1 : 0)) * 0.6 : 0);
+    p.tail.rotation.y = Math.sin(t * 14 + i) * 0.7; pos.y = moving && spd > 1 ? Math.abs(Math.sin(t * 16)) * 0.05 : 0;
+    p.head.rotation.x = p.state === 'idle' ? Math.sin(t * 2 + i) * 0.1 : 0;
+  });
+}
+function petsTick(dt) {
+  camera.getWorldPosition(camWorld); if (world !== 'town' || Math.hypot(camWorld.x - PM.x, camWorld.z - PM.z) > 26) return;
+  const t = performance.now() / 1000; foxTick(dt, camWorld); birdTick(dt, camWorld, t); hamTick(dt, t); pupTick(dt, t, camWorld);
+}
+{ const orig = travelSpots; travelSpots = function () { const L = orig(); L.splice(5, 0, ['Pet Meadow', '#8be38b', () => [mw(-5.6, -5.6), Math.atan2(5.6, 5.6) + Math.PI]]); return L; }; }
+window.__pets = { dbg: () => foxes.map(f => [+f.wait.toFixed(2), +f.tx.toFixed(1), +f.tz.toFixed(1), +f.c.obj.position.x.toFixed(2), +f.c.obj.position.z.toFixed(2), f.hop]), PM, foxes: () => foxes.map(f => [f.c.name, +f.c.obj.position.x.toFixed(1), +f.c.obj.position.z.toFixed(1), f.c.cur]), birds: () => birds.map(b => b.state), feed: i => foxes[i] && foxes[i].c.obj.children.find(o => o.userData.pick)?.userData.pick(), seeds: () => scatterSeeds(), zoom: () => { zoomT = 5; }, fetch: () => fetchBall.children[0].userData.pick(), pups: () => pups.map(p => p.state), S: () => S.pets };
+
+// ---------- Cat Game Park: laser dot, toy mouse hunt, cat races, cat show, climbing race ----------
+const GP = new THREE.Vector3(-19, 0, 18);
+const park = new THREE.Group(); park.position.copy(GP); scene.add(park);
+if (!S.games) S.games = {};
+let game = null; // the game being played right now
+const parkCats = [];
+const pw = (x, z) => new THREE.Vector3(GP.x + x, 0, GP.z + z); // park spot -> world
+// race track: an oval path around the park
+const TRX = 8, TRZ = 6;
+{ const shape = new THREE.Shape(); shape.absellipse(0, 0, TRX + 0.6, TRZ + 0.6, 0, Math.PI * 2);
+  const hole = new THREE.Path(); hole.absellipse(0, 0, TRX - 0.6, TRZ - 0.6, 0, Math.PI * 2, true); shape.holes.push(hole);
+  const track = new THREE.Mesh(new THREE.ShapeGeometry(shape, 64), M(0xe8c48a, 0.95)); track.rotation.x = -Math.PI / 2; track.position.y = 0.018; park.add(track);
+  for (let i = 0; i < 64; i++) { const a = i / 64 * Math.PI * 2; if (i % 2) continue; const d = at(box(0.3, 0.012, 0.06, 0xffffff), Math.cos(a) * TRX, 0.03, Math.sin(a) * TRZ); d.rotation.y = -a; park.add(d); }
+  // start/finish line, checkered
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) park.add(at(box(0.2, 0.012, 0.2, (i + j) % 2 ? 0x222222 : 0xffffff), TRX - 0.5 + i * 0.2, 0.034, -0.1 + j * 0.2));
+}
+// entrance arch over the start line, facing the start of town
+{ const arch = new THREE.Group(); arch.position.set(TRX, 0, 0); park.add(arch);
+  [-1.6, 1.6].forEach((z, i) => { const p = at(cyl(0.12, 0.14, 2.6, [0xff7eb6, 0x7ad3ff][i]), 0, 1.3, z); arch.add(p); arch.add(at(sph(0.2, 0xffd23f), 0, 2.7, z)); blockers.push(p); });
+  const top = new THREE.Mesh(new THREE.TorusGeometry(1.6, 0.11, 10, 32, Math.PI), M(0xb388ff, 0.5)); top.position.y = 2.6; top.rotation.y = Math.PI / 2; arch.add(top);
+  const sign = bubble('Cat Game Park', 1.6); sign.position.set(0.05, 3.15, 0); sign.rotation.y = Math.PI / 2; arch.add(sign);
+  const fin = bubble('START / FINISH', 0.9); fin.position.set(0.05, 2.15, 0); fin.rotation.y = Math.PI / 2; arch.add(fin);
+}
+// low hedge fence around the outside, with a gap at the arch
+for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.22) continue;
+  const h = at(sph(0.32, 0x5fb85a), Math.cos(a) * (TRX + 1.4), 0.22, Math.sin(a) * (TRZ + 1.4)); h.scale.set(1, 0.7, 1); park.add(h); }
+const parkSay = (t) => { say(t); };
+const STATIONS = {};
+const _pt = new THREE.Vector3();
+function signAt(text, w, x, y, z, ry, fn) { const b = bubble(text, w); b.position.set(x, y, z); b.rotation.y = ry; park.add(b); if (fn) pickable(b, fn); return b; }
+function stationPost(x, z, ry, title, fn, kind) { // a signpost with a big tap-to-play sign
+  if (kind) STATIONS[kind] = fn;
+  park.add(at(cyl(0.05, 0.05, 1.0, 0x8a5a2b), x, 0.5, z));
+  return signAt(title, 0.95, x, 1.15, z, ry, fn);
+}
+function pawTouch(p, r = 0.25, hmax = 0.35) { // is either paw (or Alice herself, on a computer) touching this world spot?
+  if (renderer.xr.isPresenting) { for (const s of ctrls) { if (!s.src) continue; s.grip.getWorldPosition(tmpV2); if (Math.hypot(tmpV2.x - p.x, tmpV2.z - p.z) < r && tmpV2.y < p.y + hmax) return true; } }
+  camera.getWorldPosition(camWorld); return Math.hypot(camWorld.x - p.x, camWorld.z - p.z) < r + 0.12;
+}
+function endGame(msg, coins, xp) { if (!game) return; const g = game; game = null; if (g.cleanup) g.cleanup(); if (coins) gain(coins, xp || coins, msg); else toast(msg, ''); qAdd('game'); updateScores(); save(); }
+let scoreSign = null;
+function updateScores() { const G = S.games;
+  const txt = 'Best: Laser ' + (G.laser || 0) + ' | Mice ' + (G.mice ? G.mice + 's' : '-') + ' | Race ' + (G.race ? ['', '1st', '2nd', '3rd', '4th'][G.race] : '-') + ' | Show trophies ' + (G.show || 0) + ' | Climb ' + (G.climb ? G.climb + 's' : '-');
+  if (scoreSign) park.remove(scoreSign); scoreSign = signAt(txt, 2.6, 5.2, 1.7, 0, Math.PI / 2); }
+updateScores();
+
+// --- 1. Laser Dot: pounce on the red dot as many times as you can in 30 seconds
+const LZ = new THREE.Vector3(-3.6, 0, -2.2);
+{ const rug = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40), M(0xffe0f0, 0.95)); rug.rotation.x = -Math.PI / 2; rug.position.set(LZ.x, 0.022, LZ.z); park.add(rug);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.05, 8, 48), M(0xff7eb6, 0.6)); rim.rotation.x = Math.PI / 2; rim.position.set(LZ.x, 0.04, LZ.z); park.add(rim); }
+const laserDot = new THREE.Group(); laserDot.add(new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), new THREE.MeshBasicMaterial({ color: 0xff1030 })));
+{ const glow = new THREE.Mesh(new THREE.CircleGeometry(0.16, 20), new THREE.MeshBasicMaterial({ color: 0xff3050, transparent: true, opacity: 0.35, depthWrite: false })); glow.position.z = -0.002; laserDot.add(glow); }
+laserDot.rotation.x = -Math.PI / 2; laserDot.visible = false; park.add(laserDot);
+const laserTarget = new THREE.Vector3();
+function laserNewSpot() { const a = Math.random() * 7, r = 0.3 + Math.random() * 1.45; laserTarget.set(LZ.x + Math.cos(a) * r, 0.035, LZ.z + Math.sin(a) * r); }
+stationPost(LZ.x + 2.2, LZ.z - 0.3, Math.PI / 2, 'Laser Dot! Tap to play', () => {
+  if (game) { parkSay('Finish your ' + game.name + ' first!'); return; }
+  laserDot.position.set(LZ.x, 0.035, LZ.z); laserNewSpot(); laserDot.visible = true;
+  game = { name: 'Laser Dot', kind: 'laser', t: 30, n: 0, cleanup: () => { laserDot.visible = false; } };
+  toast('Laser Dot!', 'Pounce on the red dot with your paws!'); sfx.ding(); }, 'laser');
+function laserTick(dt) {
+  const g = game; g.t -= dt;
+  const p = laserDot.position, d = Math.hypot(laserTarget.x - p.x, laserTarget.z - p.z);
+  if (d < 0.08) laserNewSpot(); else { const sp = 1.1 + Math.sin(g.t * 3) * 0.5; p.x += (laserTarget.x - p.x) / d * Math.min(d, sp * dt); p.z += (laserTarget.z - p.z) / d * Math.min(d, sp * dt); }
+  if (Math.random() < dt * 0.8) laserNewSpot(); // laser dots change their mind a lot
+  const w = park.localToWorld(_pt.copy(p));
+  if (pawTouch(w, 0.24)) { g.n++; sfx.ding(); sfx.meow(1.6); laserNewSpot(); p.copy(laserTarget); say('Got it! ' + g.n); }
+  const zc = parkCats[0]; if (zc) walkTo(zc, p.x, p.z, 1.3, dt);
+  if (g.t <= 0) { S.games.laser = Math.max(S.games.laser || 0, g.n); endGame('Laser Dot: you caught it ' + g.n + ' times!', Math.max(2, g.n), g.n * 2); if (zc) zc.play('idle'); }
+}
+
+// --- 2. Toy Mouse Hunt: catch all 6 wind-up mice before time runs out
+const MZ = new THREE.Vector3(3.6, 0, -2.2);
+{ const mat = new THREE.Mesh(new THREE.CircleGeometry(2.2, 40), M(0xcfe8ff, 0.95)); mat.rotation.x = -Math.PI / 2; mat.position.set(MZ.x, 0.022, MZ.z); park.add(mat);
+  [[-1.2, -0.9], [1.1, 0.8], [0.4, -1.4], [-0.9, 1.1]].forEach(([x, z], i) => { const b = at(box(0.4, 0.3, 0.4, 0xc49a6c), MZ.x + x, 0.15, MZ.z + z); b.rotation.y = i * 0.7; park.add(b); park.add(at(box(0.42, 0.02, 0.1, 0xa07a50), MZ.x + x, 0.31, MZ.z + z)); }); }
+function makeMouse() {
+  const m = new THREE.Group(), fur = M(0xa8a8b0, 0.9);
+  const body = sph(0.06, fur); body.scale.set(0.85, 0.7, 1.3); body.position.y = 0.045; m.add(body);
+  const head = at(sph(0.035, fur), 0, 0.055, 0.08); m.add(head); m.add(at(sph(0.008, 0xff8fb0), 0, 0.055, 0.115));
+  [-1, 1].forEach(s => { const e = at(sph(0.022, 0xffb6c8), s * 0.03, 0.09, 0.07); e.scale.set(1, 1, 0.35); m.add(e); m.add(at(sph(0.006, 0x111111), s * 0.017, 0.065, 0.105)); });
+  const tail = at(cyl(0.004, 0.006, 0.16, 0xffb6c8, 6), 0, 0.03, -0.13); tail.rotation.x = Math.PI / 2 - 0.3; m.add(tail);
+  const key = at(new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.006, 6, 12), M(0xffd23f, 0.3, 0.8)), 0, 0.1, -0.02); m.add(key); m.userData.key = key;
+  return m;
+}
+const mice = [];
+stationPost(MZ.x - 2.4, MZ.z - 0.3, -Math.PI / 2, 'Toy Mouse Hunt! Tap to play', () => {
+  if (game) { parkSay('Finish your ' + game.name + ' first!'); return; }
+  for (let i = 0; i < 6; i++) { const m = makeMouse(); const a = i / 6 * 7; m.position.set(MZ.x + Math.cos(a) * 1.2, 0.02, MZ.z + Math.sin(a) * 1.2); m.userData.dir = Math.random() * 7; park.add(m); mice.push(m); }
+  game = { name: 'Mouse Hunt', kind: 'mice', t: 0, left: 6, limit: 60, cleanup: () => { mice.forEach(m => park.remove(m)); mice.length = 0; } };
+  toast('Toy Mouse Hunt!', 'Catch all 6 wind-up mice with your paws!'); sfx.ding(); }, 'mice');
+function miceTick(dt) {
+  const g = game; g.t += dt; camera.getWorldPosition(camWorld); const me = park.worldToLocal(tmpV.copy(camWorld));
+  for (const m of [...mice]) {
+    const p = m.position; let dir = m.userData.dir; const dm = Math.hypot(me.x - p.x, me.z - p.z);
+    if (dm < 1.3) dir = Math.atan2(p.x - me.x, p.z - me.z) + Math.sin(g.t * 9 + p.x) * 0.6; // run away from Alice, zig-zagging
+    else if (Math.random() < dt * 1.5) dir += (Math.random() - 0.5) * 2.5;
+    const sp = dm < 1.3 ? 0.75 : 0.35; p.x += Math.sin(dir) * sp * dt; p.z += Math.cos(dir) * sp * dt;
+    const off = Math.hypot(p.x - MZ.x, p.z - MZ.z); if (off > 2.0) { dir = Math.atan2(MZ.x - p.x, MZ.z - p.z); p.x += Math.sin(dir) * 0.05; p.z += Math.cos(dir) * 0.05; }
+    m.userData.dir = dir; m.rotation.y = dir; m.userData.key.rotation.z += dt * 12; p.y = 0.02 + Math.abs(Math.sin(g.t * 20 + p.x * 5)) * 0.01;
+    if (pawTouch(park.localToWorld(_pt.copy(p)), 0.22)) { park.remove(m); mice.splice(mice.indexOf(m), 1); g.left--; tone(2400, AC ? AC.currentTime : 0, 0.08, 'square', 0.06); tone(2900, AC ? AC.currentTime + 0.07 : 0, 0.08, 'square', 0.06); say(g.left ? 'Squeak! ' + g.left + ' mice left!' : 'You caught them all!'); }
+  }
+  if (!g.left) { const s = Math.max(1, Math.round(g.t)); S.games.mice = S.games.mice ? Math.min(S.games.mice, s) : s; endGame('Mouse Hunt: all 6 caught in ' + s + ' seconds!', 12, 20); }
+  else if (g.t > g.limit) endGame('Time is up! You caught ' + (6 - g.left) + ' mice.', 6 - g.left, (6 - g.left) * 2);
+}
+
+// --- 3. Cat Races: one lap around the track against 3 cats, through 4 checkpoints
+const racers = [], RACE_BREEDS = [7, 2, 13];
+const gates = [Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => { const g = new THREE.Group(); g.position.set(Math.cos(a) * TRX, 0, Math.sin(a) * TRZ); g.rotation.y = -a;
+  [-0.75, 0.75].forEach(o => g.add(at(cyl(0.04, 0.04, 1.2, 0xffd23f), 0, 0.6, o)));
+  const bar = at(box(0.06, 0.12, 1.56, 0xff7eb6), 0, 1.2, 0); g.add(bar); g.userData.bar = bar; park.add(g); return { a, g }; });
+stationPost(TRX - 1.2, 1.3, Math.PI / 2, 'Cat Races! Tap to race', () => {
+  if (game) { parkSay('Finish your ' + game.name + ' first!'); return; }
+  teleportTo(pw(TRX, 0.55)); racers.forEach((r, i) => { r.th = -0.02 - i * 0.03; r.lane = [-0.45, 0.45, 0][i]; r.done = 0; });
+  gates.forEach(g => g.g.userData.bar.material = M(0xff7eb6));
+  game = { name: 'Cat Race', kind: 'race', t: -3, next: 0, finished: [], cleanup: () => racers.forEach(r => r.c.play('idle')) };
+  toast('Cat Race!', 'Run around the track through the 3 gates and back to the arch!'); }, 'race');
+function raceTick(dt) {
+  const g = game, before = g.t; g.t += dt;
+  if (before < 0) { if (Math.floor(before) !== Math.floor(g.t)) { const n = -Math.floor(before); if (n > 0) { say(n + '...'); tone(660, AC ? AC.currentTime : 0, 0.2, 'triangle', 0.3); } }
+    if (g.t >= 0) { say('GO!'); tone(990, AC ? AC.currentTime : 0, 0.4, 'triangle', 0.35); } return; }
+  racers.forEach((r, i) => { if (r.done) { r.c.play('idle'); return; }
+    const sp = r.speed * (1 + Math.sin(g.t * 0.7 + i) * 0.08); r.th += sp / Math.hypot(Math.sin(r.th) * TRX, Math.cos(r.th) * TRZ) * dt;
+    const rx = TRX + r.lane, rz = TRZ + r.lane; r.c.obj.position.set(Math.cos(r.th) * rx, 0.02, Math.sin(r.th) * rz);
+    r.c.obj.rotation.y = Math.atan2(-Math.sin(r.th) * rx, Math.cos(r.th) * rz); r.c.play('run');
+    if (r.th >= Math.PI * 2) { r.done = g.t; g.finished.push(r.name); } });
+  camera.getWorldPosition(camWorld); const me = park.worldToLocal(tmpV.copy(camWorld));
+  const gate = g.next < 3 ? gates[g.next] : null, tgt = gate ? gate.g.position : new THREE.Vector3(TRX, 0, 0);
+  if (Math.hypot(me.x - tgt.x, me.z - tgt.z) < 1.6 && (gate || g.next === 3)) {
+    if (gate) { gate.g.userData.bar.material = M(0x7ee08a); sfx.coin(); g.next++; say(g.next < 3 ? 'Gate ' + g.next + '! Keep going!' : 'Last stretch! Back to the arch!'); }
+    else { const place = g.finished.length + 1; g.finished.push('Alice'); S.games.race = S.games.race ? Math.min(S.games.race, place) : place; sfx.levelup();
+      endGame(['', 'You WON the race! 1st place!', '2nd place! So fast!', '3rd place! Nice run!', '4th place. Try again!'][place], [0, 25, 15, 10, 5][place], 20); }
+  }
+  if (g.t > 120) endGame('Race over! Try again?', 2, 2);
+}
+
+// --- 4. Cat Show: strike the poses the judges call out to win Best in Show
+const SH = new THREE.Vector3(-3.6, 0, 2.8);
+const showStage = at(cyl(1.2, 1.3, 0.3, M(0xb388ff, 0.6), 40), SH.x, 0.15, SH.z); park.add(showStage);
+addTop(park, SH.x - 1.0, SH.z - 1.0, SH.x + 1.0, SH.z + 1.0, 0.3);
+park.add(at(cyl(1.25, 1.25, 0.04, M(0xffd23f, 0.3, 0.7), 40), SH.x, 0.31, SH.z));
+const judges = [];
+const trophy = new THREE.Group(); { const gold = M(0xffcc33, 0.25, 0.9); trophy.add(at(cyl(0.08, 0.1, 0.06, gold), 0, 0.03, 0)); trophy.add(at(cyl(0.02, 0.02, 0.12, gold), 0, 0.12, 0)); const cup = at(cyl(0.11, 0.05, 0.14, gold), 0, 0.25, 0); trophy.add(cup);
+  [-1, 1].forEach(s => { const h = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.012, 6, 12, Math.PI), gold); h.position.set(s * 0.11, 0.26, 0); h.rotation.z = s * Math.PI / 2; trophy.add(h); }); }
+trophy.position.set(SH.x, 0.31, SH.z - 0.9); trophy.visible = false; park.add(trophy);
+const POSES = [
+  ['spin', 'Spin all the way around!', 'Turn your whole body in a circle'],
+  ['low', 'Lie down low like a loaf!', 'Get down close to the floor'],
+  ['pounce', 'POUNCE!', 'Pounce anywhere with the right stick'],
+  ['paws', 'Paws up high!', 'Raise both paws above your head'],
+];
+let lastRigPos = new THREE.Vector3(), poseYaw = 0, standH = 0;
+stationPost(SH.x + 1.7, SH.z + 0.9, Math.PI / 2, 'Cat Show! Tap to enter', () => {
+  if (game) { parkSay('Finish your ' + game.name + ' first!'); return; }
+  teleportTo(park.localToWorld(new THREE.Vector3(SH.x, 0.31, SH.z)), true);
+  const list = POSES.filter(p => p[0] !== 'paws' || renderer.xr.isPresenting).sort(() => Math.random() - 0.5).slice(0, 3);
+  camera.getWorldPosition(camWorld); standH = camWorld.y - rig.position.y; lastRigPos.copy(rig.position);
+  game = { name: 'Cat Show', kind: 'show', list, i: 0, t: -2, score: 0, cleanup: () => {} };
+  toast('Welcome to the Cat Show!', 'Do what the judges ask!'); sfx.levelup(); }, 'show');
+function headYaw() { camera.getWorldDirection(tmpV); return Math.atan2(tmpV.x, tmpV.z); }
+function showTick(dt) {
+  const g = game; g.t += dt; judges.forEach((j, i) => { j.c.obj.lookAt(park.localToWorld(tmpV.set(SH.x, 0, SH.z)).setY(j.c.obj.getWorldPosition(tmpV2).y)); });
+  if (g.t < 0) { lastRigPos.copy(rig.position); return; }
+  const p = g.list[g.i]; if (!p) return;
+  if (!g.started) { g.started = true; g.pt = 0; g.turned = 0; poseYaw = headYaw(); say(p[1]); toast(p[1], p[2]); sfx.ding(); }
+  g.pt += dt; let ok = false;
+  camera.getWorldPosition(camWorld);
+  if (p[0] === 'spin') { const y = headYaw(); let d = y - poseYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); g.turned += Math.abs(d); poseYaw = y; ok = g.turned > 5.6; }
+  if (p[0] === 'low') ok = camWorld.y - rig.position.y < standH * 0.62;
+  if (p[0] === 'pounce') ok = rig.position.distanceTo(lastRigPos) > 0.6;
+  if (p[0] === 'paws') { let up = 0; for (const s of ctrls) if (s.src) { s.grip.getWorldPosition(tmpV2); if (tmpV2.y > camWorld.y + 0.02) up++; } ok = up === 2; }
+  lastRigPos.copy(rig.position);
+  if (ok || g.pt > 12) {
+    if (ok) { g.score++; sfx.coin(); sfx.meow(1.3); judges.forEach(j => { j.card.visible = true; j.c.play('cute'); }); say(['Purr-fect!', 'The judges love it!', 'Amazing!'][g.i % 3]); }
+    else say('The judges are waiting... next pose!');
+    g.i++; g.started = false; g.t = -1.6; setTimeout(() => judges.forEach(j => { j.card.visible = false; j.c.play('idle'); }), 1400);
+    if (g.i >= g.list.length) { const s = g.score;
+      if (s >= 2) { S.games.show = (S.games.show || 0) + 1; trophy.visible = true; endGame('BEST IN SHOW! You won a trophy!', 15, 25); sfx.levelup(); }
+      else endGame('The judges gave you ' + s + ' of 3. Try again!', 3, 5); }
+  }
+}
+
+// --- 5. Climbing Race: pounce or climb up the giant cat tree and ring the bell at the top
+const CT = new THREE.Vector3(3.6, 0, 2.8), CT_TOP = 4.8;
+{ const post = at(cyl(0.2, 0.24, CT_TOP, M(0xc9a27a, 0.95)), CT.x, CT_TOP / 2, CT.z); park.add(post);
+  addSolid(park, CT.x - 0.2, CT.z - 0.2, CT.x + 0.2, CT.z + 0.2, CT_TOP - 0.05, false); // grab and climb the post too
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.245, 0.245, CT_TOP - 0.4, 24, 1, true), M(0xd8c09a, 1)); rope.position.set(CT.x, CT_TOP / 2 - 0.1, CT.z); park.add(rope);
+  const cols = [0xff7eb6, 0x7ad3ff, 0xffd23f, 0x8be38b, 0xb388ff, 0xff9e5e, 0x7ad3ff];
+  for (let i = 0; i < 7; i++) { const a = i * 2.1, r = 0.62, h = 0.62 + i * 0.6, x = CT.x + Math.cos(a) * r, z = CT.z + Math.sin(a) * r;
+    park.add(at(cyl(0.42, 0.42, 0.08, M(cols[i], 0.8), 28), x, h, z)); park.add(at(box(Math.abs(Math.cos(a)) * 0.4 + 0.08, 0.06, Math.abs(Math.sin(a)) * 0.4 + 0.08, 0xc9a27a), (x + CT.x) / 2, h - 0.06, (z + CT.z) / 2));
+    addTop(park, x - 0.36, z - 0.36, x + 0.36, z + 0.36, h + 0.04); }
+  park.add(at(cyl(0.7, 0.7, 0.1, M(0xffd23f, 0.6), 32), CT.x, CT_TOP, CT.z)); addTop(park, CT.x - 0.6, CT.z - 0.6, CT.x + 0.6, CT.z + 0.6, CT_TOP + 0.05);
+  const bell = at(new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), M(0xffcc33, 0.25, 0.9)), CT.x, CT_TOP + 0.55, CT.z); bell.material.side = THREE.DoubleSide; park.add(bell);
+  park.add(at(cyl(0.02, 0.02, 0.5, 0x8a5a2b), CT.x, CT_TOP + 0.3, CT.z));
+  const flag = at(box(0.02, 0.25, 0.4, 0xff7eb6), CT.x, CT_TOP + 0.85, CT.z + 0.2); park.add(flag); park.add(at(cyl(0.015, 0.015, 0.6, 0x8a5a2b), CT.x, CT_TOP + 0.7, CT.z));
+  park.userData.bell = bell; }
+stationPost(CT.x - 1.4, CT.z + 1.2, -Math.PI / 2, 'Climbing Race! Tap to start', () => {
+  if (game) { parkSay('Finish your ' + game.name + ' first!'); return; }
+  teleportTo(park.localToWorld(new THREE.Vector3(CT.x - 0.9, 0, CT.z + 0.9)));
+  game = { name: 'Climbing Race', kind: 'climb', t: 0, cleanup: () => {} };
+  toast('Climbing Race!', 'Pounce up the platforms (or climb the post) and ring the bell at the top!'); sfx.ding(); }, 'climb');
+function climbRaceTick(dt) {
+  const g = game; g.t += dt;
+  if (rig.position.y > park.position.y + CT_TOP - 0.15) { camera.getWorldPosition(camWorld); const me = park.worldToLocal(tmpV.copy(camWorld));
+    if (Math.hypot(me.x - CT.x, me.z - CT.z) < 1.0) { const s = Math.max(1, Math.round(g.t)); S.games.climb = S.games.climb ? Math.min(S.games.climb, s) : s;
+      [1568, 1976, 2349].forEach((f, i) => tone(f, (AC ? AC.currentTime : 0) + i * 0.18, 0.8, 'sine', 0.25)); endGame('DING DING! You climbed to the top in ' + s + ' seconds!', 15, 25); } }
+  if (g.t > 150) endGame('Time is up! Try the Climbing Race again!', 2, 2);
+}
+
+// park cats: one loves the laser dot, three are racers, three are judges
+{ const z = makeCat(10); z.obj.position.set(LZ.x - 1.2, 0.02, LZ.z + 0.4); z.name = 'Zoomies'; park.add(z.obj); parkCats.push(z);
+  ['Dash', 'Comet', 'Turbo'].forEach((n, i) => { const c = makeCat(RACE_BREEDS[i]); c.obj.position.set(Math.cos(-0.05 * i) * (TRX + [-0.45, 0.45, 0][i]), 0.02, 0); c.obj.rotation.y = Math.PI; park.add(c.obj);
+    const tag = bubble(n, 0.4); tag.position.y = 0.75; c.obj.add(tag); racers.push({ c, name: n, speed: [1.15, 1.3, 1.42][i], th: 0, lane: 0 }); parkCats.push(c); });
+  [-1, 0, 1].forEach((k, i) => { const c = makeCat([4, 8, 12][i]); c.obj.position.set(SH.x - 2.2, 0.02, SH.z + k * 0.75); park.add(c.obj); c.play('idle');
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.16), new THREE.MeshBasicMaterial({ map: cvTex(128, 96, (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = '#5b2a86'; x.font = 'bold 72px Fredoka, sans-serif'; x.textAlign = 'center'; x.fillText('10', w / 2, 76); }), side: THREE.DoubleSide }));
+    card.position.set(0, 0.62, 0.12); card.visible = false; c.obj.add(card); judges.push({ c, card }); parkCats.push(c); });
+  const jt = bubble('Judges', 0.5); jt.position.set(SH.x - 2.2, 1.0, SH.z); jt.rotation.y = Math.PI / 2; park.add(jt); }
+
+function parkTick(dt) {
+  camera.getWorldPosition(camWorld); const near = world === 'town' && Math.hypot(camWorld.x - GP.x, camWorld.z - GP.z) < 22;
+  if (near) for (const c of parkCats) c.update(dt);
+  if (park.userData.bell) park.userData.bell.rotation.z = Math.sin(performance.now() / 300) * 0.15;
+  trophy.rotation.y += dt;
+  if (!game) return;
+  if (world !== 'town') { endGame('Game stopped', 0); return; }
+  if (game.kind === 'laser') laserTick(dt); else if (game.kind === 'mice') miceTick(dt); else if (game.kind === 'race') raceTick(dt);
+  else if (game.kind === 'show') showTick(dt); else if (game.kind === 'climb') climbRaceTick(dt);
+}
+{ const orig = travelSpots; travelSpots = function () { const L = orig(); L.splice(4, 0, ['Game Park', '#ff9ec4', () => [pw(TRX + 2.5, 0), Math.PI / 2]]); return L; }; }
+window.__park = { GP, start: kind => { STATIONS[kind](); return !!game; }, game: () => game && { kind: game.kind, t: +(game.t || 0).toFixed(2), n: game.n, left: game.left, next: game.next, i: game.i, score: game.score }, games: () => S.games, laserPos: () => laserDot.position, mice: () => mice.map(m => [m.position.x, m.position.z]), gates: () => gates.map(g => [g.g.position.x, g.g.position.z]), end: () => endGame('stopped', 0), CT, SH, LZ, MZ, TRX };
+
+// ---------- polish: Paw School tutorial, more saving, drawing only nearby areas ----------
+// Paw School: five quick steps for a brand-new player (or anyone who taps the Paw School sign)
+const TUT_VR = [
+  ['Walk like a cat!', 'Pat the floor with your paws, one after the other'],
+  ['Look around!', 'Turn your body, or hold the right stick left or right'],
+  ['Pounce!', 'Push the right stick forward, aim the ring, then let go'],
+  ['Tap things!', 'Point a paw at a sign or a cat and pull the trigger'],
+  ['Your menu!', 'Press A or X to open the menu, then try Go places'],
+];
+const TUT_PC = [
+  ['Walk like a cat!', 'Use the W A S D keys to walk'],
+  ['Look around!', 'Drag the mouse to look around'],
+  ['Pounce!', 'Look at a cushion or shelf and click it to pounce'],
+  ['Tap things!', 'Click a sign or a cat'],
+  ['Your menu!', 'Press B to open the menu, then try Go places'],
+];
+let tut = null; const tutLast = new THREE.Vector3(); let tutYaw = 0, tutTapped = false, tutMenu = false;
+function startTutorial() { tut = { step: 0, t: 0, moved: 0, turned: 0 }; camera.getWorldPosition(tutLast); tutYaw = headYaw(); tutTapped = tutMenu = false; tutShow(); }
+function tutShow() { const L = renderer.xr.isPresenting ? TUT_VR : TUT_PC; const [a, b] = L[tut.step]; toast('Paw School ' + (tut.step + 1) + '/5: ' + a, b); sfx.ding(); tut.t = 0; }
+{ const o = interact; interact = function (rc) { const h = hitTest(rc); if (h && h.object.userData.pick) tutTapped = true; return o(rc); }; }
+function tutTick(dt) {
+  if (!tut) return; tut.t += dt; if (menu.visible) tutMenu = true;
+  camera.getWorldPosition(camWorld); const step = Math.hypot(camWorld.x - tutLast.x, camWorld.z - tutLast.z);
+  let done = false;
+  if (tut.step === 0) { if (step < 0.5) tut.moved += step; done = tut.moved > 1.5; }
+  if (tut.step === 1) { const y = headYaw(); let d = y - tutYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); tut.turned += Math.abs(d); tutYaw = y; done = tut.turned > 2.5; }
+  if (tut.step === 2) done = step > 0.7 || rig.position.y > 0.2;
+  if (tut.step === 3) done = tutTapped;
+  if (tut.step === 4) done = tutMenu;
+  tutLast.copy(camWorld);
+  if (done) { sfx.coin(); tut.step++; tutTapped = false; tutYaw = headYaw();
+    if (tut.step >= 5) { tut = null; S.tut = 5; gain(10, 10, 'Paw School done! You are ready, Alice!'); sfx.levelup(); save(); return; }
+    setTimeout(() => tut && tutShow(), 1200); return; }
+  if (tut.t > 8) tutShow(); // remind her
+}
+{ const sign = bubble('Paw School: tap to learn how to play', 1.3); sign.position.set(-1.4, 1.25, 5.6); scene.add(sign); pickable(sign, () => startTutorial()); }
+// brand-new players get Paw School automatically when they start playing
+{ const o = startPlaying; startPlaying = function (...a) { const r = o.apply(this, a); if (S.tut === undefined && (S.xp || 0) < 20 && !(S.pieces || []).length) setTimeout(() => startTutorial(), 2500); else if (S.tut === undefined) S.tut = 0; return r; }; }
+
+// save more often: every 20 seconds, and whenever the headset comes off or the page closes
+let autoSaveT = 0;
+function autoSaveTick(dt) { if ((autoSaveT += dt) > 20) { autoSaveT = 0; save(); } }
+addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', () => save());
+renderer.xr.addEventListener('sessionend', () => save());
+
+// draw far-away areas only when Alice is close enough to see them
+const ZONES = [[park, GP, 38], [meadow, PM, 38], [KP, new THREE.Vector3(-9, 0, 3), 40], [apt, new THREE.Vector3(9, 0, 27), 46], [garden, new THREE.Vector3(25, 0, -18), 44]];
+let zoneT = 0;
+function zoneTick(dt) { if ((zoneT -= dt) > 0) return; zoneT = 0.5; camera.getWorldPosition(camWorld);
+  for (const [g, c, r] of ZONES) { const v = world !== 'town' ? false : (camWorld.y > 3 || Math.hypot(camWorld.x - c.x, camWorld.z - c.z) < r); /* a giant Alice sees everything */ if (g.visible !== v) g.visible = v; } }
+/* Lights inside zones that hide would change the scene's light count each time a zone shows or hides, which makes three.js recompile every shader (a big stutter in the headset). Lift them out so the count never changes, and dim them instead. */
+const zoneLights = ZONES.map(([g]) => { const ls = []; g.traverse(o => { if (o.isLight && !o.isHemisphereLight) ls.push(o); }); ls.forEach(l => { l.userData.i0 = l.intensity; scene.attach(l); }); return ls; });
+{ const zt = zoneTick; zoneTick = function (dt) { zt(dt); ZONES.forEach(([g], i) => zoneLights[i].forEach(l => { const want = g.visible ? l.userData.i0 : 0; if (l.intensity !== want) l.intensity = want; })); }; }
+window.__tut = { start: () => startTutorial(), state: () => tut && { step: tut.step }, zones: () => ZONES.map(z => z[0].visible) };
 
 // ---------- graphics: shadows near Alice, sharp textures, and an automatic step down if the headset lags ----------
 function setGfx(g, quiet) {
@@ -2651,7 +3293,7 @@ function gfxTick(dt) {
     if (renderer.shadowMap.enabled) setGfx('balanced', true); else { S.gfx = 'fast'; save(); }
     toast('Smoothing things out', 'Graphics turned down a notch so it runs smoothly'); }
 }
-window.__gfx = { set: g => setGfx(g, true), get: () => S.gfx, shadows: () => renderer.shadowMap.enabled, aniso: MAXA };
+window.__gfx = { set: g => setGfx(g, true), get: () => S.gfx, shadows: () => renderer.shadowMap.enabled, aniso: MAXA, info: () => ({ programs: renderer.info.programs.length, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures, calls: renderer.info.render.calls, tris: renderer.info.render.triangles }) };
 
 // ---------- wall climbing: pounce onto a wall or any tall side of something, then climb up it like a cat ----------
 let climb = null, wallAim = null, climbCheckT = 0;
@@ -2851,6 +3493,7 @@ renderer.setAnimationLoop(() => {
       if (p >= 1) { inn.rotation.set(0, 0, 0); inn.position.y = 0; o.position.y = 0.03; k.trick = null; }
     }
     if (c.busy > 0) { c.busy -= dt; if (!k.trick || k.trick.name !== 'Spin') o.rotation.y = Math.atan2(me.x - o.position.x, me.z - o.position.z); return; }
+    if (k.act && (d.follow || tummy(d) < 25)) releaseAct(k);
     if (d.follow) {
       const f = headForward(), side = (i % 2 ? 1 : -1) * (0.3 + (i % 4) * 0.12), back = 0.6 + Math.floor(i / 2) * 0.22;
       const tx = me.x - f.x * back - f.z * side, tz = me.z - f.z * back + f.x * side, far = Math.hypot(tx - o.position.x, tz - o.position.z);
@@ -2861,11 +3504,7 @@ renderer.setAnimationLoop(() => {
       if (walkTo(c, -5.8 + (i % 4) * 0.25, 0.4 + (i % 2) * 0.35, 0.4, dt)) { if (c.cur !== 'idle') c.play('idle'); if (dist < 5 && k.cd <= 0) { k.cd = 7 + Math.random() * 6; sfx.meow(1.8); } }
       return;
     }
-    if (k.wait > 0) { k.wait -= dt; if (c.cur === 'walk' || c.cur === 'run') c.play('idle'); return; }
-    if (walkTo(c, k.tx, k.tz, 0.4, dt)) {
-      k.tx = NX0 + 1 + Math.random() * (NX1 - NX0 - 2); k.tz = NZ0 + 1 + Math.random() * (NZ1 - NZ0 - 2); k.wait = 2 + Math.random() * 5;
-      if (Math.random() < 0.25) { c.play('sleep'); k.wait = 9; } else c.play('idle');
-    }
+    kittenWander(k, c, i, dt, dist);
   });
   nappers.forEach(n => { n.ph += dt; n.k.scale.y = 1 + Math.sin(n.ph * 1.7) * 0.02; });
   nurserySign.lookAt(me);
