@@ -139,6 +139,12 @@ renderer.toneMappingExposure = 1.05;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 renderer.xr.setFoveation(1);
+// graphics quality: how many pixels the headset renders (applies the next time she enters VR), plus sun shadows near her
+const GFX = { sharp: { scale: 1.4, shadow: true, label: 'Graphics: Sharp' }, balanced: { scale: 1.15, shadow: false, label: 'Graphics: Balanced' }, fast: { scale: 0.9, shadow: false, label: 'Graphics: Fast' } };
+if (!GFX[S.gfx]) S.gfx = 'sharp';
+renderer.xr.setFramebufferScaleFactor(GFX[S.gfx].scale);
+renderer.shadowMap.enabled = GFX[S.gfx].shadow; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const MAXA = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -176,14 +182,16 @@ A.sky.mapping = THREE.EquirectangularReflectionMapping;
 scene.environment = pmrem.fromEquirectangular(A.sky).texture;
 scene.background = A.sky;
 scene.add(new THREE.HemisphereLight(0xffffff, 0x6a7a4a, 0.6));
-const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(12, 20, 6); scene.add(sun);
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.2); sun.position.set(12, 20, 6); scene.add(sun); scene.add(sun.target);
+sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
+{ const c = sun.shadow.camera; c.left = c.bottom = -7; c.right = c.top = 7; c.near = 1; c.far = 60; c.updateProjectionMatrix(); }
 
 // ---------- helpers ----------
 const SRGB = THREE.SRGBColorSpace;
 function surface(name, rep, extra = {}) {
   const d = texL.load(`assets/${name}_diff.jpg`); d.colorSpace = SRGB;
   const n = texL.load(`assets/${name}_nor.jpg`);
-  for (const t of [d, n]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; }
+  for (const t of [d, n]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = MAXA; }
   return new THREE.MeshStandardMaterial(Object.assign({ map: d, normalMap: n, roughness: 0.9 }, extra));
 }
 const matCache = {};
@@ -531,7 +539,7 @@ function eyeTint(tex, srcImg, e) {
       const l = (0.3 * sd[j] + 0.59 * sd[j + 1] + 0.11 * sd[j + 2]) / 255, v = Math.min(1, l * 1.9), hi = Math.max(0, l - 0.82) * 4;
       d.data[j] = 255 * Math.min(1, col.r * v + hi); d.data[j + 1] = 255 * Math.min(1, col.g * v + hi); d.data[j + 2] = 255 * Math.min(1, col.b * v + hi);
     } });
-  x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = SRGB; t.flipY = false; t.anisotropy = 4; return t;
+  x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = SRGB; t.flipY = false; t.anisotropy = MAXA; return t;
 }
 const baseMat = k => { let m; CATM[k].scene.traverse(o => { if (o.isSkinnedMesh) m = o.material; }); return m; };
 function recolor(img, ramp, opt = {}) {
@@ -549,7 +557,7 @@ function recolor(img, ramp, opt = {}) {
   if (opt.patches === 'calico') blots(46, 0.04, 0.13, ['#d9822b', '#1c1714']);
   if (opt.patches === 'tortie') blots(46, 0.04, 0.13, ['#c8662a', '#8a4a22']);
   if (opt.spots) blots(420, 0.006, 0.016, ['#2a1a0e']);
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = SRGB; tex.flipY = false; tex.anisotropy = 4; return tex;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = SRGB; tex.flipY = false; tex.anisotropy = MAXA; return tex;
 }
 const matCacheG = {};
 function genesMat(g) {
@@ -670,7 +678,7 @@ spawnCat(0, 14.5, 2.2); spawnCat(1, 19.5, 1.5); spawnCat(4, 12.2, -1.5);
 // Laid out from the real floor plan of 158-18 Riverside Dr W #2F, turned so the front door faces town.
 const APX = 3, APZ = 33.5, WH = 2.8;
 const apt = new THREE.Group(); apt.position.set(APX, 0, APZ); apt.rotation.y = Math.PI / 2; scene.add(apt);
-function cvTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = SRGB; t.anisotropy = 4; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; }
+function cvTex(w, h, draw, rep) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = SRGB; t.anisotropy = MAXA; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; }
 // square-block parquet like the floors in every room
 const parquetTex = (rx, rz) => cvTex(256, 256, (x) => { const cols = ['#b9824a', '#c48c52', '#a87442', '#cf9a5e']; for (let by = 0; by < 4; by++) for (let bx = 0; bx < 4; bx++) { const vert = (bx + by) % 2; for (let k = 0; k < 4; k++) { x.fillStyle = cols[(bx * 3 + by * 5 + k) % 4]; if (vert) x.fillRect(bx * 64 + k * 16, by * 64, 16, 64); else x.fillRect(bx * 64, by * 64 + k * 16, 64, 16); x.strokeStyle = 'rgba(60,30,10,0.35)'; x.lineWidth = 1; if (vert) x.strokeRect(bx * 64 + k * 16, by * 64, 16, 64); else x.strokeRect(bx * 64, by * 64 + k * 16, 64, 16); } } }, [rx, rz]);
 const tileTex = (rx, rz, col, grout, n = 4) => cvTex(256, 256, (x) => { x.fillStyle = grout; x.fillRect(0, 0, 256, 256); const s = 256 / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { x.fillStyle = col; x.fillRect(i * s + 2, j * s + 2, s - 4, s - 4); } }, [rx, rz]);
@@ -1436,7 +1444,8 @@ function drawMenu() {
      ['Close', '#ffffff', () => { menu.visible = false; mode = 'play'; }]],
     [['Breed Book', '#ffd23f', () => { page = 'book'; drawMenu(); }], [WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
      ['Game music ' + (S.music ? 'on' : 'off'), '#ffffff', () => { S.music = !S.music; setGameMusic(); save(); drawMenu(); }], ['Dress up', '#ff7eb6', () => { page = 'closet'; drawMenu(); }],
-     [TURNS[S.turn] || TURNS.steer, '#c8a8ff', () => { S.turn = S.turn === 'steer' ? 'smooth' : S.turn === 'smooth' ? 'snap' : 'steer'; save(); drawMenu(); }]],
+     [TURNS[S.turn] || TURNS.steer, '#c8a8ff', () => { S.turn = S.turn === 'steer' ? 'smooth' : S.turn === 'smooth' ? 'snap' : 'steer'; save(); drawMenu(); }],
+     [GFX[S.gfx].label, '#7ad3ff', () => { setGfx(S.gfx === 'sharp' ? 'balanced' : S.gfx === 'balanced' ? 'fast' : 'sharp'); drawMenu(); }]],
   ];
   rows.forEach((row, r) => row.forEach(([t, c, fn], i) => {
     const n = row.length, w = (1220 - (n - 1) * 16) / n, x = 40 + i * (w + 16), by = 700 + r * 120;
@@ -2610,10 +2619,39 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  solidTick(); climbHelpTick(dt); climbTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
+
+// ---------- graphics: shadows near Alice, sharp textures, and an automatic step down if the headset lags ----------
+function setGfx(g, quiet) {
+  S.gfx = g; save(); const G = GFX[g];
+  if (!renderer.xr.isPresenting) renderer.xr.setFramebufferScaleFactor(G.scale);
+  if (renderer.shadowMap.enabled !== G.shadow) { renderer.shadowMap.enabled = G.shadow; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+  if (!quiet) toast(G.label.replace('Graphics: ', '') + ' graphics', renderer.xr.isPresenting && g !== 'fast' ? 'Sharper picture starts next time you put on the headset' : '');
+}
+let shadowSweepT = 0, perfT = 0, perfN = 0, perfSum = 0, slowWindows = 0;
+function gfxTick(dt) {
+  // sun shadows follow Alice so the small shadow map stays sharp around her
+  if (renderer.shadowMap.enabled) { camera.getWorldPosition(camWorld); sun.target.position.set(camWorld.x, 0, camWorld.z); sun.position.set(camWorld.x + 12, 20, camWorld.z + 6); }
+  if ((shadowSweepT -= dt) <= 0) { shadowSweepT = 4; // new things (builds, kittens, pets) get shadows and sharp textures
+    scene.traverse(o => { if (!o.isMesh || o.userData.gfxDone) return; o.userData.gfxDone = true;
+      const m = o.material; const tr = m && !Array.isArray(m) && (m.transparent || m.opacity < 1);
+      o.receiveShadow = !tr; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      const ws = o.getWorldScale(tmpV), r = o.geometry.boundingSphere ? o.geometry.boundingSphere.radius * Math.max(ws.x, ws.y, ws.z) : 1;
+      o.castShadow = !tr && r < 4 && !o.isSprite;
+      [].concat(m || []).forEach(mm => { for (const k of ['map', 'normalMap', 'roughnessMap']) if (mm[k] && mm[k].anisotropy < MAXA) { mm[k].anisotropy = MAXA; mm[k].needsUpdate = true; } }); });
+  }
+  if (!renderer.xr.isPresenting) return;
+  perfSum += dt; perfN++; if ((perfT += dt) < 5) return; // every 5 s: if she's averaging under ~60 fps, ease off
+  const avg = perfSum / perfN; perfT = perfSum = perfN = 0;
+  if (avg > 1 / 60) slowWindows++; else slowWindows = 0;
+  if (slowWindows >= 2 && S.gfx !== 'fast') { slowWindows = 0;
+    if (renderer.shadowMap.enabled) setGfx('balanced', true); else { S.gfx = 'fast'; save(); }
+    toast('Smoothing things out', 'Graphics turned down a notch so it runs smoothly'); }
+}
+window.__gfx = { set: g => setGfx(g, true), get: () => S.gfx, shadows: () => renderer.shadowMap.enabled, aniso: MAXA };
 
 // ---------- wall climbing: pounce onto a wall or any tall side of something, then climb up it like a cat ----------
 let climb = null, wallAim = null, climbCheckT = 0;
