@@ -1407,6 +1407,7 @@ function drawKitten() {
    ['New name', '#ffd23f', () => { const pool = [...KIT_NAMES, ...KIT_MORE, 'Sparkle', 'Whiskers', 'Shadow', 'Ginger', 'Buttons', 'Coco', 'Smokey', 'Honey', 'Stardust', 'Princess', 'Ninja', 'Rocket', 'Cupcake', 'Zombie', 'Biscuit', 'Muffin', 'Pancake', 'Glitter', 'Dragon', 'Sunny'].filter(n => n === d.name || !S.kittens.some(o => o.name === n)); d.name = pool[(pool.indexOf(d.name) + 1) % pool.length]; k.tagState = ''; setKittenTag(k); save(); drawMenu(); }],
    [d.follow ? 'Stay in nursery' : 'Follow me', '#7ad3ff', () => { d.follow = !d.follow; save(); say(d.follow ? d.name + ' will follow you!' : d.name + ' will go back to the nursery.'); drawMenu(); }],
    ...(d.lvl >= 5 ? [['Grow up!', '#ffb347', () => growUp(k)]] : []),
+   ...(typeof kitGiftBtn === 'function' ? kitGiftBtn(k) : []),
    ['Close', '#ff7eb6', () => { menu.visible = false; mode = 'play'; }]].forEach(([t, col, fn], i, arr) => {
     const bw = (1220 - (arr.length - 1) * 16) / arr.length, x = 40 + i * (bw + 16), y = 560; roundRect(ctx, x, y, bw, 110, 55, col); ctx.fillStyle = '#3a1d55'; let fs = 40; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(t).width > bw - 24 && fs > 22) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; } ctx.textAlign = 'center'; ctx.fillText(t, x + bw / 2, y + 57); menuButtons.push({ x, y, w: bw, h: 110, fn });
   });
@@ -2710,7 +2711,7 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  xmasTick(dt, t); photoTick(dt); fishTick(dt, t); blocksTick(); mysteryTick(dt, t); mpTick(dt); detailTick(dt); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  xmasTick(dt, t); photoTick(dt); fishTick(dt, t); blocksTick(); mysteryTick(dt, t); mpTick(dt); detailTick(dt); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); round6Tick(dt, t); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
@@ -4005,6 +4006,181 @@ function detailTick(dt) {
   const hideApt = !aptInside.box.containsPoint(camWorld); if (hideApt !== aptInside.hid) { aptInside.hid = hideApt; setLayer(aptInside.list, hideApt); }
 }
 window.__detail = () => ({ zones: detailSets && detailSets.map(z => [z.list.length, z.hid]), apt: aptInside && [aptInside.list.length, aptInside.hid] });
+
+// ================= Round 6: Town Hero chapters, balloon ride, fireworks + New Year's Eve, more to do with friends =================
+// ---------- Quest chapters 7 and 8 ----------
+CHAPTERS.push({ title: 'Town Hero', reward: 'balloon', prize: 'a Hot Air Balloon to ride over Cat Town', fish: 45, quests: [
+  { id: 'blocks20', text: 'Build 20 blocks in the Block Yard', goal: 20, get: () => S.blocks.length },
+  { id: 'fish3', text: 'Catch 3 fish at the Fishing Pond', goal: 3, get: () => Object.values(S.fishLog || {}).reduce((a, b) => a + b, 0) },
+  { id: 'myst1', text: 'Solve a mystery', goal: 1, get: () => S.myst || 0 }] });
+CHAPTERS.push({ title: 'Super Explorer', reward: 'fireworks', prize: 'your own Fireworks Show button', fish: 50, quests: [
+  { id: 'stk8', text: 'Get 8 stickers in the Sticker Book', goal: 8, get: () => Object.keys(S.stk || {}).length },
+  { id: 'grow1', text: 'Help a kitten grow up', goal: 1, get: () => (S.grown || []).length },
+  { id: 'rare', text: 'Catch a Rainbow Trout or a Golden Fish', goal: 1, get: () => ((S.fishLog || {})['Rainbow Trout'] || 0) + ((S.fishLog || {})['Golden Fish'] || 0) > 0 ? 1 : 0 }] });
+EXP_NAMES.balloon = 'Hot Air Balloon'; EXP_NAMES.fireworks = 'Fireworks Show';
+
+// ---------- fireworks (one shared particle system) ----------
+const FW_N = 1600, fwGeo = new THREE.BufferGeometry(), fwPos = new Float32Array(FW_N * 3), fwCol = new Float32Array(FW_N * 3);
+fwGeo.setAttribute('position', new THREE.BufferAttribute(fwPos, 3)); fwGeo.setAttribute('color', new THREE.BufferAttribute(fwCol, 3));
+const fwPts = new THREE.Points(fwGeo, new THREE.PointsMaterial({ map: glowTex, size: 1.6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+fwPts.frustumCulled = false; scene.add(fwPts);
+const fwP = []; for (let i = 0; i < FW_N; i++) { fwP.push({ life: 0, max: 1, vx: 0, vy: 0, vz: 0, r: 0, g: 0, b: 0, rocket: false }); fwPos[i * 3 + 1] = -999; }
+let fwNext = 0; const rockets = [];
+const FW_COLORS = [[1, 0.3, 0.4], [1, 0.85, 0.25], [0.4, 0.8, 1], [0.6, 1, 0.5], [0.8, 0.5, 1], [1, 0.6, 0.85], [1, 1, 1]];
+function fwSlot() { for (let k = 0; k < FW_N; k++) { const i = (fwNext + k) % FW_N; if (fwP[i].life <= 0) { fwNext = (i + 1) % FW_N; return i; } } return -1; }
+function launchFirework(x, z, h) { rockets.push({ x, z, y: 1, top: h || 14 + Math.random() * 8, c: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], c2: FW_COLORS[Math.floor(Math.random() * FW_COLORS.length)], t: 0 });
+  if (AC) { const t0 = AC.currentTime; noise(t0, 0.9, 0.05, 2500); } }
+function fwBurst(r) {
+  const n = 70 + Math.floor(Math.random() * 40), ring = Math.random() < 0.3;
+  for (let k = 0; k < n; k++) { const i = fwSlot(); if (i < 0) break; const p = fwP[i];
+    const th = Math.random() * Math.PI * 2, ph = ring ? Math.PI / 2 + (Math.random() - 0.5) * 0.15 : Math.acos(2 * Math.random() - 1), sp = 5 + Math.random() * 2.5;
+    p.vx = Math.sin(ph) * Math.cos(th) * sp; p.vy = Math.cos(ph) * sp; p.vz = Math.sin(ph) * Math.sin(th) * sp; const c = k % 3 ? r.c : r.c2; p.r = c[0]; p.g = c[1]; p.b = c[2];
+    p.life = p.max = 1.6 + Math.random() * 0.8; fwPos[i * 3] = r.x; fwPos[i * 3 + 1] = r.y; fwPos[i * 3 + 2] = r.z; }
+  if (AC) { camera.getWorldPosition(camWorld); const d = Math.hypot(camWorld.x - r.x, camWorld.z - r.z, camWorld.y - r.y), v = Math.min(0.5, 8 / Math.max(8, d)) , t0 = AC.currentTime + d / 340;
+    noise(t0, 0.6, v, 300); tone(70, t0, 0.5, 'sine', v * 0.6); for (let k = 0; k < 6; k++) noise(t0 + 0.4 + Math.random() * 0.6, 0.04, v * 0.3, 5000); }
+}
+function fireworksTick(dt) {
+  for (let j = rockets.length - 1; j >= 0; j--) { const r = rockets[j]; r.t += dt; r.y += dt * 14; const i = fwSlot();
+    if (i >= 0) { const p = fwP[i]; p.vx = (Math.random() - 0.5) * 0.4; p.vy = -1; p.vz = (Math.random() - 0.5) * 0.4; p.r = 1; p.g = 0.75; p.b = 0.4; p.life = p.max = 0.4; fwPos[i * 3] = r.x; fwPos[i * 3 + 1] = r.y; fwPos[i * 3 + 2] = r.z; }
+    if (r.y >= r.top) { fwBurst(r); rockets.splice(j, 1); } }
+  let any = rockets.length > 0;
+  for (let i = 0; i < FW_N; i++) { const p = fwP[i]; if (p.life <= 0) continue; any = true; p.life -= dt;
+    if (p.life <= 0) { fwPos[i * 3 + 1] = -999; fwCol[i * 3] = fwCol[i * 3 + 1] = fwCol[i * 3 + 2] = 0; continue; }
+    p.vy -= dt * 3.2; p.vx *= 1 - dt * 0.9; p.vz *= 1 - dt * 0.9; p.vy *= 1 - dt * 0.6;
+    fwPos[i * 3] += p.vx * dt; fwPos[i * 3 + 1] += p.vy * dt; fwPos[i * 3 + 2] += p.vz * dt; const f = Math.min(1, p.life / p.max * 1.6);
+    fwCol[i * 3] = p.r * f; fwCol[i * 3 + 1] = p.g * f; fwCol[i * 3 + 2] = p.b * f; }
+  fwPts.visible = any && world === 'town'; if (any) { fwGeo.attributes.position.needsUpdate = true; fwGeo.attributes.color.needsUpdate = true; }
+}
+let showLeft = 0, showT = 0;
+function fireworksShow(n) { showLeft += n; }
+function fwShowTick(dt) { if (showLeft <= 0) return; showT -= dt; if (showT > 0) return; showT = 0.35 + Math.random() * 0.5; showLeft--;
+  launchFirework(-6 + Math.random() * 12, -24 + Math.random() * 14); }
+
+// ---------- New Year's Eve (Dec 31 and Jan 1): fireworks, a banner and a midnight countdown ----------
+const NYE = (() => { const d = new Date(); return (d.getMonth() === 11 && d.getDate() === 31) || (d.getMonth() === 0 && d.getDate() === 1) || /nye/.test(location.search); })();
+const NEXT_YEAR = new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+let nyeBanner = null, nyeT = 8, lastCount = -1, nyeGift = false;
+if (NYE) { nyeBanner = bubble('Happy New Year ' + NEXT_YEAR + '! Watch the fireworks over the plaza!', 3.2); nyeBanner.position.set(0, 7.5, -16); scene.add(nyeBanner); }
+function nyeTick(dt) {
+  if (!NYE || world !== 'town') return;
+  nyeT -= dt; if (nyeT <= 0 && showLeft === 0) { nyeT = 60; fireworksShow(12); } // a fireworks show every minute
+  const now = new Date(); if (now.getMonth() === 11 && now.getDate() === 31 && now.getHours() === 23 && now.getMinutes() === 59 && now.getSeconds() >= 50) {
+    const c = 60 - now.getSeconds(); if (c !== lastCount) { lastCount = c; toast(String(c), 'Happy New Year countdown!'); sfx.ding(); } }
+  if (now.getMonth() === 0 && now.getDate() === 1 && now.getHours() === 0 && now.getMinutes() === 0 && lastCount !== 0) { lastCount = 0; toast('HAPPY NEW YEAR ' + NEXT_YEAR + '!', 'Meow meow meow!'); sfx.levelup(); fireworksShow(30); }
+  if (!nyeGift && !S.nyeGift) { nyeGift = true; S.nyeGift = NEXT_YEAR; if (!S.wear.own.includes('party')) S.wear.own.push('party'); setTimeout(() => toast('Happy New Year, Alice!', 'A free Party Hat is in your closet!'), 6000); save(); }
+}
+
+// ---------- chapter 8 reward: the Fireworks Show button on the plaza ----------
+let fwButton = null, fwCool = 0;
+function buildFireworksButton() { if (fwButton) return; fwButton = new THREE.Group(); fwButton.position.set(-13.4, 0, -6); scene.add(fwButton);
+  fwButton.add(at(box(0.9, 0.7, 0.9, M(0x3d3d5c, 0.6)), 0, 0.35, 0)); const b = at(cyl(0.3, 0.3, 0.14, new THREE.MeshStandardMaterial({ color: 0xff2d55, emissive: 0xff0033, emissiveIntensity: 0.5 })), 0, 0.77, 0); fwButton.add(b);
+  for (let i = 0; i < 5; i++) fwButton.add(at(cyl(0.05, 0.05, 0.5, [0xffd23f, 0x7ad3ff, 0xff7eb6, 0x8be38b, 0xb388ff][i]), -0.3 + i * 0.15, 0.95, -0.35));
+  const l = bubble('Fireworks Show! Tap the big red button', 1.1); l.position.set(0, 1.6, 0); fwButton.add(l);
+  pickable(b, () => { if (fwCool > 0) { say('The fireworks are reloading... ' + Math.ceil(fwCool) + ' seconds'); return; } fwCool = 30; fireworksShow(14); sfx.levelup(); say('3... 2... 1... FIREWORKS!');
+    if (typeof MP !== 'undefined' && MP.status === 'on') mpSend({ t: 'fw', id: MP.peer.id }); }); }
+
+// ---------- chapter 7 reward: a hot air balloon ride over Cat Town ----------
+const BAL = new THREE.Vector3(35, 0, 12);
+let balloon = null, ride = null;
+function buildBalloon() {
+  if (balloon) return; balloon = new THREE.Group(); balloon.position.copy(BAL); scene.add(balloon);
+  const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 0.08, 32), M(0xd8c7a0, 0.9)); pad.position.y = 0.04; balloon.add(pad);
+  const env = new THREE.Group(); env.position.y = 5.5; balloon.add(env);
+  const tex = cvTex(512, 256, (x, w, h) => { const cs = ['#ff4d6d', '#ffd23f', '#7ad3ff', '#8be38b', '#b388ff', '#ff9a3c']; for (let i = 0; i < 12; i++) { x.fillStyle = cs[i % cs.length]; x.fillRect(i * w / 12, 0, w / 12 + 1, h); }
+    x.fillStyle = '#fff'; [[w * 0.25, h * 0.5], [w * 0.75, h * 0.5]].forEach(([cx, cy]) => { x.beginPath(); x.arc(cx, cy, 34, 0, 7); x.fill(); x.beginPath(); x.moveTo(cx - 30, cy - 14); x.lineTo(cx - 22, cy - 50); x.lineTo(cx - 6, cy - 30); x.fill(); x.beginPath(); x.moveTo(cx + 30, cy - 14); x.lineTo(cx + 22, cy - 50); x.lineTo(cx + 6, cy - 30); x.fill();
+      x.fillStyle = '#333'; x.beginPath(); x.arc(cx - 12, cy - 4, 5, 0, 7); x.arc(cx + 12, cy - 4, 5, 0, 7); x.fill(); x.fillStyle = '#ff6fa0'; x.beginPath(); x.arc(cx, cy + 8, 4, 0, 7); x.fill(); x.fillStyle = '#fff'; }); });
+  const e = new THREE.Mesh(new THREE.SphereGeometry(2.3, 32, 20), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 })); e.scale.y = 1.2; env.add(e);
+  const neck = at(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.45, 1.0, 24, 1, true), new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide })), 0, -2.9, 0); env.add(neck);
+  const basket = new THREE.Group(); balloon.add(basket); balloon.userData.basket = basket;
+  const wick = cvTex(128, 64, (x, w, h) => { x.fillStyle = '#a0703a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#6b4423'; x.lineWidth = 3; for (let i = 0; i < 16; i++) { x.beginPath(); x.moveTo(i * 8, 0); x.lineTo(i * 8, h); x.stroke(); } for (let j = 0; j < 8; j++) { x.beginPath(); x.moveTo(0, j * 8); x.lineTo(w, j * 8 + 4); x.stroke(); } });
+  basket.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.68, 0.7, 20, 1, true), new THREE.MeshStandardMaterial({ map: wick, side: THREE.DoubleSide })), 0, 0.35, 0));
+  basket.add(at(new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 0.05, 20), M(0x8a5a2b, 0.9)), 0, 0.03, 0));
+  const rim = at(new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.05, 8, 24), M(0x6b4423, 0.8)), 0, 0.7, 0); rim.rotation.x = Math.PI / 2; basket.add(rim);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, rope = at(cyl(0.012, 0.012, 2.2, 0x5a4a3a), Math.cos(a) * 0.65, 1.8, Math.sin(a) * 0.65); rope.rotation.z = -Math.cos(a) * 0.08; rope.rotation.x = Math.sin(a) * 0.08; basket.add(rope); }
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffa040, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); flame.position.y = 2.9; flame.scale.setScalar(0.6); balloon.add(flame); balloon.userData.flame = flame;
+  addSolid(balloon, -0.78, -0.78, 0.78, 0.78, 0.7, true); // the basket rim
+  const sign = bubble('Hot Air Balloon! Tap the basket for a ride over Cat Town', 1.5); sign.position.set(0, 1.6, 1.6); balloon.add(sign);
+  const hit = at(new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.0, 12), hitMat), 0, 0.5, 0); basket.add(hit);
+  pickable(hit, startRide);
+}
+const RIDE_T = 62;
+function startRide() {
+  if (ride) return; camera.getWorldPosition(camWorld); if (Math.hypot(camWorld.x - BAL.x, camWorld.z - BAL.z) > 6) { say('Walk over to the balloon to ride it!'); return; }
+  ride = { t: 0 }; menu.visible = false; mode = 'play'; toast('Up, up and away!', 'Hold on tight! The ride lasts about a minute.'); sfx.levelup(); qAdd('balloon');
+}
+const _bp = new THREE.Vector3();
+function balloonPath(t) { // gentle: lift straight up, one big slow loop over town, come straight down
+  const up = 12, loopT = RIDE_T - 2 * up, H = 16, R = 26; let x = BAL.x, z = BAL.z, y = 0;
+  const a0 = Math.atan2(BAL.z, BAL.x), ease = k => k * k * (3 - 2 * k);
+  if (t < up) y = H * ease(t / up);
+  else if (t < up + loopT) { const k = (t - up) / loopT, w = Math.sin(k * Math.PI), a = a0 + k * Math.PI * 2, rx = BAL.x + (Math.cos(a) * R - Math.cos(a0) * R) * w, rz = BAL.z + (Math.sin(a) * R - Math.sin(a0) * R) * w; x = rx; z = rz; y = H; }
+  else y = H * (1 - ease(Math.min(1, (t - up - loopT) / up)));
+  return _bp.set(x, y, z);
+}
+function balloonTick(dt, t) {
+  if (!balloon) return; const fl = balloon.userData.flame; fl.scale.setScalar(0.5 + Math.random() * 0.25 + (ride ? 0.3 : 0)); balloon.visible = world === 'town';
+  if (!ride) { balloon.position.y = BAL.y + Math.sin(t * 0.8) * 0.05; return; }
+  ride.t += dt; const p = balloonPath(Math.min(ride.t, RIDE_T)); balloon.position.copy(p);
+  if (AC && Math.random() < dt * 0.5) noise(AC.currentTime, 0.5, 0.08, 400); // the burner
+  rig.position.set(p.x, p.y + 0.6, p.z); // Alice rides perched up by the rim so she can see over it (movement is paused while flying)
+  if (ride.t >= RIDE_T) { ride = null; balloon.position.copy(BAL); rig.position.set(BAL.x, 0.06, BAL.z + 1.4); gain(8, 12, 'What a ride! You flew over all of Cat Town!'); }
+}
+{ const pm = moveWithCollision; moveWithCollision = function (...a) { if (ride) return; return pm.apply(this, a); };
+  const tp = teleportTo; teleportTo = function (...a) { if (ride) { say('Wait until the balloon lands!'); return; } return tp.apply(this, a); }; }
+{ const be = buildExpansion; buildExpansion = function (id, fresh) { if (id === 'balloon') { buildBalloon(); if (fresh) toast('Hot Air Balloon unlocked!', 'Find it in Go places. Tap the basket to ride!'); return; }
+    if (id === 'fireworks') { buildFireworksButton(); if (fresh) { toast('Fireworks Show unlocked!', 'Tap the big red button by the plaza!'); fireworksShow(10); } return; } return be(id, fresh); }; }
+if (S.exp.includes('balloon')) buildBalloon(); if (S.exp.includes('fireworks')) buildFireworksButton();
+{ const orig = travelSpots; travelSpots = function () { const L = orig(); if (S.exp.includes('balloon')) L.push(['Balloon Ride', '#ffb347', () => [new THREE.Vector3(BAL.x, 0, BAL.z + 3.2), 0]]);
+    if (S.exp.includes('fireworks')) L.push(['Fireworks', '#ff4d6d', () => [new THREE.Vector3(-13.4, 0, -3.2), 0]]); return L; }; }
+
+// ---------- friends: dance party, race together, give a kitten ----------
+let party = 0; const partyG = new THREE.Group(); partyG.visible = false; scene.add(partyG);
+{ const ball = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.15, emissive: 0x333333 })); ball.position.y = 3.2; partyG.add(ball); partyG.userData.ball = ball;
+  partyG.userData.beams = [0xff4d6d, 0x7ad3ff, 0x8be38b, 0xffd23f, 0xb388ff].map((c, i) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); s.scale.setScalar(1.6); partyG.add(s); return s; }); }
+function startParty(fromFriend) { party = 22; camera.getWorldPosition(camWorld); partyG.position.set(camWorld.x, 0, camWorld.z); partyG.visible = world === 'town';
+  if (typeof MP !== 'undefined') for (const o of MP.others.values()) o.dance = 22;
+  toast(fromFriend ? fromFriend + ' started a DANCE PARTY!' : 'DANCE PARTY!', 'Wiggle your paws to the beat!'); sfx.levelup(); }
+let beatT = 0;
+function partyTick(dt, t) { if (party <= 0) { partyG.visible = false; return; } party -= dt; partyG.userData.ball.rotation.y += dt * 2;
+  partyG.userData.beams.forEach((s, i) => { const a = t * 1.5 + i * 1.26; s.position.set(Math.cos(a) * 2.2, 0.6 + Math.abs(Math.sin(t * 3 + i)) * 1.2, Math.sin(a) * 2.2); s.material.opacity = 0.5 + 0.5 * Math.abs(Math.sin(t * 4 + i)); });
+  if (AC) { beatT -= dt; if (beatT <= 0) { beatT = 0.45; const t0 = AC.currentTime; tone(60, t0, 0.18, 'sine', 0.25); tone([523, 659, 784, 659][Math.floor(t * 2.2) % 4], t0, 0.15, 'triangle', 0.05); if (Math.floor(t * 2.2) % 2) noise(t0, 0.06, 0.08, 7000); } } }
+let raceRid = null; const raceRes = [];
+function startFriendRace(fromFriend, rid) {
+  raceRid = rid; raceRes.length = 0; menu.visible = false; mode = 'play';
+  travelTo(travelSpots().find(s => s[0] === 'Game Park')); setTimeout(() => { if (STATIONS.race) STATIONS.race(); }, 600);
+  toast(fromFriend ? 'Race with ' + fromFriend + '!' : 'Race with your friends!', 'Everyone runs the Cat Race at the same time. Go go go!'); }
+{ const eg = endGame; endGame = function (msg, coins, xp) {
+    if (game && game.kind === 'race' && raceRid && typeof MP !== 'undefined' && MP.status === 'on' && /place/i.test(msg)) { const s = +(game.t || 0).toFixed(1); raceRes.push([MP_NAMES[S.mpName] + ' (you)', s]); mpSend({ t: 'fin', id: MP.peer.id, n: MP_NAMES[S.mpName], s, rid: raceRid }); showRaceRes(); }
+    return eg(msg, coins, xp); }; }
+function showRaceRes() { const r = raceRes.slice().sort((a, b) => a[1] - b[1]); setTimeout(() => toast('Friend race: ' + r.map((x, i) => (i + 1) + '. ' + x[0] + ' ' + x[1] + 's').join('   '), 'Fastest cat wins!'), 4800); }
+function kitGiftBtn(k) { if (typeof MP === 'undefined' || MP.status !== 'on' || !MP.others.size) return []; const f = [...MP.others.entries()][0];
+  return [['Give to ' + f[1].name, '#c8a8ff', () => { if (k.giftArm !== true) { k.giftArm = true; say('Tap again to give ' + k.d.name + ' to ' + f[1].name + '. They will live in ' + f[1].name + "'s nursery!"); return; }
+    const d = k.d; mpSend({ t: 'kit', to: f[0], from: MP_NAMES[S.mpName], d: { name: d.name, breed: d.breed, genes: d.genes, lvl: d.lvl } });
+    scene.remove(k.c.obj); kittens.splice(kittens.indexOf(k), 1); S.kittens.splice(S.kittens.indexOf(d), 1); menu.visible = false; mode = 'play'; save(); toast('You gave ' + d.name + ' to ' + f[1].name + '!', 'So kind!'); sfx.levelup(); }]]; }
+{ const om = onMsg; onMsg = function (m, c) {
+    if (m && m.t === 'party') startParty(String(m.n || 'A friend').slice(0, 12));
+    if (m && m.t === 'race') startFriendRace(String(m.n || 'a friend').slice(0, 12), String(m.rid || ''));
+    if (m && m.t === 'fin' && m.rid === raceRid) { raceRes.push([String(m.n).slice(0, 12), +m.s || 0]); }
+    if (m && m.t === 'fw') fireworksShow(10);
+    if (m && m.t === 'kit' && MP.peer && m.to === MP.peer.id && m.d) { if (S.kittens.length >= 14) { toast('Your nursery is full!', 'A friend tried to give you a kitten.'); }
+      else { const d = newKitten({ name: String(m.d.name || 'Kitty').slice(0, 14), lvl: Math.max(1, Math.min(5, m.d.lvl | 0)), fedAt: Date.now() });
+        if (typeof m.d.breed === 'number' && BREEDS[m.d.breed]) d.breed = m.d.breed; if (m.d.genes && typeof m.d.genes === 'object') d.genes = m.d.genes;
+        S.kittens.push(d); spawnKitten(d, S.kittens.length - 1); sfx.levelup(); toast(String(m.from || 'A friend').slice(0, 12) + ' gave you a kitten named ' + d.name + '!', 'Find them in the nursery!'); save(); } }
+    return om(m, c); }; }
+{ const df = drawFriends; drawFriends = function () { df(); if (MP.status !== 'on') return; const ctx = menu.userData.ctx;
+    const btn = (t, x, y, w, h, c, fn) => { roundRect(ctx, x, y, w, h, 40, c); ctx.fillStyle = '#123a48'; ctx.textAlign = 'center'; ctx.font = `700 36px ${FONT}`; ctx.fillText(t, x + w / 2, y + h / 2 + 2); menuButtons.push({ x, y, w, h, fn }); };
+    btn('Dance party!', 660, 660, 290, 96, '#ff9ec4', () => { mpSend({ t: 'party', id: MP.peer.id, n: MP_NAMES[S.mpName] }); startParty(); });
+    btn('Race together!', 970, 660, 290, 96, '#ffb347', () => { const rid = MP.peer.id + Date.now(); mpSend({ t: 'race', id: MP.peer.id, n: MP_NAMES[S.mpName], rid }); startFriendRace(null, rid); });
+    menu.userData.tex.needsUpdate = true; }; }
+let fwDark = false, fwHold = 0;
+function fwNightTick(dt) { // the sky goes dark for fireworks so they really pop
+  if (showLeft > 0 || rockets.length) fwHold = 4; else fwHold -= dt;
+  const spooky = typeof nightOn !== 'undefined' && nightOn, want = world === 'town' && fwHold > 0 && !spooky;
+  if (want !== fwDark) { fwDark = want; if (want) { scene.background = new THREE.Color(0x0b1030); scene.fog = null; renderer.toneMappingExposure = 0.55; sun.intensity = 0.7; } else if (world === 'town' && !spooky) setNight(false); } }
+function round6Tick(dt, t) { fireworksTick(dt); fwShowTick(dt); nyeTick(dt); fwNightTick(dt); balloonTick(dt, t); partyTick(dt, t); if (fwCool > 0) fwCool -= dt; }
+window.__r6 = { show: n => fireworksShow(n || 10), unlock: id => { if (!S.exp.includes(id)) S.exp.push(id); buildExpansion(id, true); return S.exp; }, ride: () => { rig.position.set(BAL.x, 0.06, BAL.z + 1); startRide(); return !!ride; },
+  rideAt: s => { if (ride) ride.t = s; return ride && [+balloon.position.x.toFixed(1), +balloon.position.y.toFixed(1), +balloon.position.z.toFixed(1)]; }, party: () => startParty(), partyOn: () => party > 0, give: i => { const b = kitGiftBtn(kittens[i]); if (b.length) b[0][2](); return b.length; }, friendParty: () => { mpSend({ t: 'party', id: MP.peer.id, n: MP_NAMES[S.mpName] }); startParty(); }, friendRace: () => { const rid = MP.peer.id + Date.now(); mpSend({ t: 'race', id: MP.peer.id, n: MP_NAMES[S.mpName], rid }); startFriendRace(null, rid); }, chapters: () => CHAPTERS.map(c => c.title), qc: () => S.qc, BAL, NYE };
+
 
 
 
