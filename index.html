@@ -44,7 +44,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:Fr
   <label style="font:600 18px Fredoka,sans-serif;color:#3a1d55;display:flex;gap:8px;align-items:center"><input type="checkbox" id="scaryChk" style="width:22px;height:22px"> Scary stuff (Spooky Land with jump scares)</label>
   <button id="reset" class="alt">Start over</button>
 </div>
-<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce; hold it left or right to turn smoothly. Walking with the left stick on a diagonal turns her to face that way. Menu &gt; Go places zooms to Dad's Apartment, the Cat House, the garden and more. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it. Pounce up onto Cat Highway shelves, cat trees and the treehouse. The portal in the Box Room goes to the jungle. The green gate goes to Spooky Land: left paw is a sword, right trigger is a laser, B switches to a water squirter.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
+<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce; hold it left or right to turn smoothly. Walking with the left stick on a diagonal turns her to face that way. Menu &gt; Go places zooms to Dad's Apartment, the Cat House, the Cat Theater, the garden and more. Walk onto beds and sofas to hop up. Turn on the TV in the Box Room for a portal to the Cat Theater. Drink the rainbow potion in the Rainbow Garden to become a giant. In Spooky Land, B switches laser, water and yarn ball; Y swaps the sword for a giant fish. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it. Pounce up onto Cat Highway shelves, cat trees and the treehouse. The portal in the Box Room goes to the jungle. The green gate goes to Spooky Land: left paw is a sword, right trigger is a laser, B switches to a water squirter.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
 <canvas id="hudDesk" width="512" height="200"></canvas>
 <div id="ytbox" style="position:fixed;right:12px;top:12px;width:240px;height:200px;z-index:3;border-radius:12px;overflow:hidden;background:#000;display:none"><div id="yt"></div></div>
 
@@ -119,10 +119,13 @@ const SONGS = [
   ['On Top of the World', 'Imagine Dragons', 'w5tWYmIOWGk'],
   ['Freaky Holidays', 'Horror Skunx', 'MvnjVVUggIc'], ['The Aura Farmer', 'Horror Skunx', 'TVoTXppdSNc'], ['TAF ft. Larper Larry', 'Horror Skunx', 'RVsMPZ-EE5Y'],
   ['Lord Verity', 'Horror Skunx', 'lhCPiauHI-g'],
+  ['Children of the Sky', 'Imagine Dragons', 'zHfIkyLh-Ew'], ['Eyes Closed', 'Imagine Dragons', 'v08qmr8m_-w'], ['Counting Stars', 'OneRepublic', 'hT_nvWreIhg'],
+  ['Viva La Vida', 'Coldplay', 'dvgZkm1xWPE'], ["Steve's Lava Chicken", 'Jack Black', '41O_MydqxTU'], ['I Feel Alive', 'Jack Black', '0LWHN2noJ-U'],
+  ['Lean on Me', 'Bill Withers', 'fOZ-MySzAac'], ['Fidelity', 'Regina Spektor', 'wigqKfLWjvM'], ['On the Radio', 'Regina Spektor', 'tHAhnJbGy9M'], ['Samson', 'Regina Spektor', 'p62rfWxs6a8'],
 ];
 const tool = () => [...TOOLS].reverse().find(t => S.level >= t.lvl);
 const toolIdx = () => TOOLS.indexOf(tool());
-const costOf = p => Math.max(1, Math.round(p.cost * (toolIdx() >= 2 ? 0.8 : 1)));
+const costOf = p => Math.max(1, Math.round(p.cost * 0.6 * (toolIdx() >= 2 ? 0.8 : 1)));
 const xpNeed = l => 20 + l * 15;
 const coinMult = () => (toolIdx() >= 4 ? 2 : 1);
 
@@ -145,7 +148,7 @@ camera.position.set(0, 1.25, 0);
 const rig = new THREE.Group();
 rig.scale.setScalar(PS);
 rig.position.set(0, 0, 4);
-rig.add(camera);
+const lift = new THREE.Group(); rig.add(lift); lift.add(camera); // lift: nudged up/down so Alice's paws meet the floor
 scene.add(rig);
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
@@ -572,7 +575,7 @@ function patternGeo(geo, m, p) {
     const face = smooth(0.74, 0.88, z) * smooth(0.38, 0.55, y), ears = smooth(0.84, 0.96, y), legs = 1 - smooth(0.12, 0.26, y), tail = (1 - smooth(0.14, 0.3, z)) * smooth(0.25, 0.4, y);
     let rgb;
     if (kind === 'p') { const e = Math.min(1, Math.max(face, ears, legs, tail)), pc = POINT[col]; rgb = [1 - e * (1 - pc[0]), 1 - e * (1 - pc[1]), 1 - e * (1 - pc[2])]; }
-    else if (kind === 'jx') { const white = Math.min(1, Math.max(legs * 0.95, smooth(0.6, 0.75, z) * (1 - smooth(0.35, 0.5, y)), smooth(0.86, 0.95, z) * (1 - smooth(0.52, 0.6, y)), smooth(0.93, 0.99, z) * smooth(0.55, 0.6, y) * (1 - smooth(0.66, 0.72, y)))), bc = BI[col]; rgb = bc.map(v => v + (1 - v) * white); }
+    else if (kind === 'jx') { const white = Math.min(1, Math.max(legs, 1 - smooth(0.3, 0.42, y), smooth(0.45, 0.6, z) * (1 - smooth(0.42, 0.56, y)), smooth(0.8, 0.9, z) * (1 - smooth(0.62, 0.7, y)), smooth(0.6, 0.75, z) * (1 - smooth(0.35, 0.5, y)), smooth(0.86, 0.95, z) * (1 - smooth(0.52, 0.6, y)), smooth(0.93, 0.99, z) * smooth(0.55, 0.6, y) * (1 - smooth(0.66, 0.72, y)))), bc = BI[col]; rgb = bc.map(v => v + (1 - v) * white); }
     else if (kind === 'bi') { const white = Math.min(1, Math.max(legs * 0.95, smooth(0.6, 0.75, z) * (1 - smooth(0.35, 0.5, y)), smooth(0.9, 0.97, z) * (1 - smooth(0.5, 0.6, y)))), bc = BI[col]; rgb = bc.map(v => v + (1 - v) * white); }
     else { const colored = Math.min(1, Math.max(face * smooth(0.55, 0.65, y), ears, tail)), bc = BI[col]; rgb = bc.map(v => 1 - (1 - v) * colored); }
     out[i * 3] = rgb[0]; out[i * 3 + 1] = rgb[1]; out[i * 3 + 2] = rgb[2];
@@ -762,35 +765,37 @@ windowOn(0.12, 1.55, 5.15, 0.85, 1.45, Math.PI / 2, { ac: true }); windowOn(0.12
 windowOn(7.52, 1.75, 0.22, 0.5, 0.8, 0, {});
 windowOn(12.0, 1.55, 3.05, 0.9, 1.4, 0, { curtains: cvTex(32, 32, (c) => { c.fillStyle = '#6e7178'; c.fillRect(0, 0, 32, 32); }), radiator: true });
 // --- front door, stoop and sign facing town ---
-{ const door = A2(box(0.9, 2.08, 0.06, darkWood), 12.7, 1.04, 8.44); for (let k = 0; k < 5; k++) door.add(at(box(0.7, 0.3, 0.02, M(0x4a2e1a, 0.7)), 0, -0.75 + k * 0.38, -0.04)); }
+{ const door = A2(box(0.9, 2.08, 0.06, M(0x5a3420, 0.6)), 13.62, 1.04, 8.0); door.rotation.y = 1.15; door.position.set(13.38, 1.04, 8.42); for (let k = 0; k < 5; k++) door.add(at(box(0.7, 0.3, 0.02, M(0x4a2e1a, 0.7)), 0, -0.75 + k * 0.38, -0.04)); }
 A2(box(0.6, 0.03, 0.9, M(0x5a4a3a, 0.9)), 13.6, 0.015, 8.0); A2(box(0.5, 0.12, 1.5, M(0xa8a098, 0.9)), 13.5, 0.06, 8.0);
 { const aw = A2(box(0.9, 0.06, 1.5, M(0x1c3a2a, 0.7)), 13.62, 2.45, 8.0); aw.rotation.z = -0.25; A2(cyl(0.07, 0.07, 0.28, new THREE.MeshStandardMaterial({ color: 0xfff2c0, emissive: 0xffd27a, emissiveIntensity: 1.2 }), 10), 13.32, 2.0, 7.25); }
 { const sg = bubble("Dad's Apartment", 1.6); sg.position.set(13.5, 3.5, 7.6); sg.rotation.y = Math.PI / 2; apt.add(sg); }
 // --- Alice's room ---
-{ const bed = new THREE.Group(); bed.position.set(11.15, 0, 4.1); apt.add(bed);
-  bed.add(at(box(1.1, 0.42, 2.0, M(0xffffff, 0.6)), 0, 0.21, 0)); for (let k = 0; k < 3; k++) bed.add(at(box(0.02, 0.28, 0.55, M(0xdde6f0, 0.5)), 0.56, 0.21, -0.65 + k * 0.65));
-  bed.add(at(box(1.06, 0.16, 1.95, M(0xf6efe8, 0.9)), 0, 0.5, 0)); bed.add(at(box(1.14, 0.12, 1.5, new THREE.MeshStandardMaterial({ map: quatrefoil('#1c2a5a', '#ffffff'), roughness: 0.9 })), 0, 0.62, 0.25));
-  [-0.25, 0.25].forEach(x => { const p = at(box(0.42, 0.14, 0.3, new THREE.MeshStandardMaterial({ map: quatrefoil('#ffffff', '#1c2a5a') })), x, 0.66, -0.78); p.rotation.x = -0.4; bed.add(p); });
-  bed.add(at(box(1.1, 0.7, 0.06, M(0xffffff, 0.6)), 0, 0.75, -1.0));
-  const narwhal = at(new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), M(0x3a5ad8, 0.9)), -0.3, 0.75, -0.55); narwhal.scale.set(1.5, 0.9, 0.9); bed.add(narwhal);
-  const horn = at(cone(0.03, 0.25, M(0xffffff, 0.5), 8), -0.62, 0.85, -0.55); horn.rotation.z = Math.PI / 2; bed.add(horn);
-  bed.add(at(sph(0.13, M(0xffb6d0, 0.9)), 0.3, 0.74, -0.6)); }
-hang(butterflyArt, 10.64, 1.65, 4.6, Math.PI / 2, 0.7, 0.7);
+const aliceBed = new THREE.Group(); aliceBed.position.set(11.25, 0, 4.25); apt.add(aliceBed);
+{ const pink = M(0xff9ec8, 0.9), lav = M(0xc9a8ff, 0.9), white = M(0xffffff, 0.6);
+  aliceBed.add(at(box(1.2, 0.3, 2.0, white), 0, 0.15, 0)); for (let k = 0; k < 2; k++) aliceBed.add(at(box(0.02, 0.2, 0.7, M(0xdde6f0, 0.5)), 0.61, 0.15, -0.45 + k * 0.9));
+  const body = at(new THREE.Mesh(new THREE.SphereGeometry(0.62, 28, 18), pink), 0, 0.42, 0.15); body.scale.set(1, 0.32, 1.55); aliceBed.add(body);
+  aliceBed.add(at(box(1.0, 0.1, 1.5, new THREE.MeshStandardMaterial({ map: quatrefoil('#1c2a5a', '#ffffff'), roughness: 0.9 })), 0, 0.6, 0.2));
+  const head = at(new THREE.Mesh(new THREE.SphereGeometry(0.5, 28, 18), pink), 0, 0.85, -0.9); head.scale.set(1.1, 0.85, 0.45); aliceBed.add(head);
+  [-1, 1].forEach(sx => { const ear = at(cone(0.17, 0.32, pink, 4), sx * 0.33, 1.32, -0.92); ear.rotation.z = -sx * 0.35; aliceBed.add(ear); const inner = at(cone(0.09, 0.18, M(0xffd6ea, 0.9), 4), sx * 0.32, 1.3, -0.86); inner.rotation.z = -sx * 0.35; aliceBed.add(inner);
+    aliceBed.add(at(sph(0.07, M(sx < 0 ? 0x3fa9f5 : 0x3fbf4c, 0.3)), sx * 0.17, 0.95, -0.7)); /* one blue eye, one green, like Alice */ [0, 1, 2].forEach(k => aliceBed.add(at(box(0.22, 0.012, 0.01, M(0x5a3a4a, 0.6)), sx * (0.38 + 0.02 * k), 0.8 - k * 0.04, -0.69))); });
+  aliceBed.add(at(sph(0.05, M(0xff6aa0, 0.5)), 0, 0.82, -0.69));
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 10, 24, Math.PI * 1.3), lav); tail.rotation.set(Math.PI / 2, 0, 0.6); tail.position.set(0.15, 0.5, 1.05); aliceBed.add(tail);
+  [[-0.32, -0.35], [0.32, -0.35]].forEach(([x, z]) => { const pl = at(box(0.4, 0.14, 0.28, new THREE.MeshStandardMaterial({ map: quatrefoil('#ffffff', '#1c2a5a') })), x, 0.72, z); pl.rotation.x = -0.4; aliceBed.add(pl); });
+  const narwhal = at(new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 10), M(0x3a5ad8, 0.9)), -0.3, 0.78, 0.2); narwhal.scale.set(1.5, 0.9, 0.9); aliceBed.add(narwhal);
+  const horn = at(cone(0.03, 0.25, M(0xffffff, 0.5), 8), -0.62, 0.88, 0.2); horn.rotation.z = Math.PI / 2; aliceBed.add(horn); }
+hang((x, W, H) => { x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, W, H); for (let i = 0; i < 46; i++) { const cx = W * (0.15 + 0.7 * Math.random()), cy = H * (0.1 + 0.8 * Math.pow(Math.random(), 0.8)), s = 4 + Math.random() * 6; x.fillStyle = ['#2a2a3a', '#4a3a5a', '#8a2a3a', '#3a4a6a'][i % 4]; [-1, 1].forEach(sd => { x.beginPath(); x.ellipse(cx + sd * s * 0.6, cy, s * 0.7, s, sd * 0.5, 0, 7); x.fill(); }); } }, 10.64, 1.7, 4.4, Math.PI / 2, 0.75, 1.1);
 A2(cyl(0.25, 0.22, 0.6, new THREE.MeshStandardMaterial({ map: cvTex(64, 64, (c) => { for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? '#ff8ab8' : '#ffd0e2'; c.fillRect(i * 8, 0, 8, 64); } }), roughness: 0.9 }), 18), 12.8, 0.3, 7.0);
-A2(box(0.45, 0.8, 0.9, M(0xffffff, 0.6)), 12.92, 0.4, 4.0); [0.25, 0.5].forEach(y => A2(box(0.02, 0.02, 0.86, M(0xcccccc, 0.4)), 12.68, y, 4.0));
-[[3.75, 0xff7eb6], [4.25, 0x7ad3ff]].forEach(([z, c]) => A2(sph(0.1, M(c, 0.9)), 12.92, 0.9, z));
 { const rug = A2(new THREE.Mesh(new THREE.CircleGeometry(0.8, 32), M(0xffc8de, 0.95)), 12.0, 0.05, 5.6); rug.rotation.x = -Math.PI / 2; }
 // --- foyer and dining area: fish tank, printer shelf, mirror, cat fountain and bowls ---
-{ const mir = A2(box(0.7, 1.5, 0.06, M(0x6a4a2a, 0.5, 0.3)), 11.0, 1.15, 7.45); A2(box(0.56, 1.36, 0.02, new THREE.MeshStandardMaterial({ color: 0xcfe0ee, metalness: 1, roughness: 0.08 })), 11.0, 1.15, 7.49); }
-{ const tankG = new THREE.Group(); tankG.position.set(10.25, 0, 6.15); apt.add(tankG);
+{ const tankG = new THREE.Group(); tankG.position.set(12.55, 0, 8.25); tankG.rotation.y = Math.PI / 2; apt.add(tankG); apt.userData.tank = tankG;
   const st = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.85, 20), M(0xffffff, 0.4)); st.position.y = 0.43; st.scale.z = 1.3; tankG.add(st);
   tankG.add(at(box(0.42, 0.42, 0.5, new THREE.MeshStandardMaterial({ color: 0x7ae0ff, transparent: true, opacity: 0.45, emissive: 0x2ab0ff, emissiveIntensity: 0.6, roughness: 0.05 })), 0, 1.07, 0)); tankG.add(at(box(0.44, 0.06, 0.52, black), 0, 1.31, 0));
   tankG.add(at(box(0.38, 0.06, 0.46, M(0x7a7a80, 0.9)), 0, 0.89, 0)); for (let k = 0; k < 4; k++) tankG.add(at(cone(0.03, 0.2, M(0x3cb371, 0.8), 5), (k % 2 - 0.5) * 0.15, 1.0, -0.15 + k * 0.1));
   const tl = new THREE.PointLight(0x6ad8ff, 2.5, 3); tl.position.y = 1.2; tankG.add(tl);
   const fishes = []; for (let k = 0; k < 5; k++) { const f = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), M([0xff8a1f, 0xffd23f, 0xff3d7f, 0x2ec2e8, 0xffffff][k], 0.4)); f.scale.set(1.8, 1, 0.6); tankG.add(f); fishes.push(f); }
   apt.userData.fish = fishes; pickable(tankG, () => { sfx.ding(); say('Blub blub! The fish say hi, Alice!'); }); }
-{ A2(box(0.45, 0.8, 0.8, black), 10.3, 0.4, 7.0); A2(box(0.42, 0.32, 0.5, M(0xf2f2f2, 0.5)), 10.3, 0.96, 7.0); }
-A2(cyl(0.16, 0.18, 0.14, M(0x3cb371, 0.6), 18), 9.5, 0.09, 8.3); A2(cyl(0.12, 0.1, 0.06, STEEL, 16), 9.85, 0.05, 8.33); A2(cyl(0.12, 0.1, 0.06, STEEL, 16), 10.15, 0.05, 8.33);
+{ A2(box(0.8, 0.85, 0.45, M(0xf6f6f6, 0.6)), 11.6, 0.43, 8.28); A2(box(0.5, 0.3, 0.42, M(0xe8e8e8, 0.5)), 11.6, 1.0, 8.28); A2(box(0.9, 0.75, 0.5, black), 10.6, 0.38, 8.25); A2(box(0.5, 0.32, 0.4, M(0xc8a070, 0.9)), 10.6, 0.92, 8.25); }
+A2(cyl(0.16, 0.18, 0.14, M(0x3cb371, 0.6), 18), 9.5, 0.09, 8.3); const bowlA = A2(cyl(0.12, 0.1, 0.06, STEEL, 16), 9.15, 0.05, 8.33), bowlB = A2(cyl(0.12, 0.1, 0.06, STEEL, 16), 9.85, 0.05, 8.33); apt.userData.bowls = [bowlA, bowlB];
 // --- Dad's bookshelf, standing against the little wall between the hallway and the kitchen arch ---
 { const bs = new THREE.Group(); bs.position.set(8.1, 0, 5.82); bs.rotation.y = -Math.PI / 2; apt.add(bs); bs.add(at(box(0.32, 2.0, 0.85, M(0xffffff, 0.6)), 0, 1.0, 0)); for (let s = 0; s < 5; s++) { bs.add(at(box(0.3, 0.02, 0.8, M(0xeeeeee, 0.6)), 0.01, 0.3 + s * 0.4, 0)); for (let b = 0; b < 7; b++) bs.add(at(box(0.22, 0.24 + (b % 3) * 0.03, 0.08, M([0x2e4a8a, 0x8a2e2e, 0x2e8a5a, 0x1a1a1a, 0xd9a33a][(s + b) % 5], 0.8)), 0.06, 0.45 + s * 0.4, -0.33 + b * 0.1)); } }
 // --- galley kitchen: fridge, dishwasher, sink and washer-dryer on the left; gas range on the right; corner window with checked curtains and bars ---
@@ -829,7 +834,9 @@ hang(popCatArt, 5.5, 1.7, 8.02, Math.PI, 0.9, 1.0);
 { const d = new THREE.Group(); d.position.set(6.67, 0, 4.9); d.rotation.y = -Math.PI / 2; apt.add(d); d.add(at(box(1.5, 0.04, 0.7, black), 0, 0.74, 0)); [-0.68, 0.68].forEach(x => d.add(at(box(0.06, 0.72, 0.6, black), x, 0.37, 0)));
   [-0.32, 0.32].forEach(x => { d.add(at(box(0.6, 0.36, 0.03, M(0x111111, 0.3)), x, 1.12, -0.1)); d.add(at(box(0.55, 0.31, 0.005, new THREE.MeshStandardMaterial({ color: 0x2a6ad8, emissive: 0x2a6ad8, emissiveIntensity: 0.8 })), x, 1.12, -0.08)); d.add(at(box(0.05, 0.2, 0.05, black), x, 0.86, -0.12)); });
   const ch = new THREE.Group(); ch.position.set(0, 0, 0.7); d.add(ch); ch.add(at(box(0.55, 0.12, 0.55, black), 0, 0.5, 0)); ch.add(at(box(0.55, 0.85, 0.12, black), 0, 1.0, 0.25)); ch.add(at(cyl(0.04, 0.04, 0.4, M(0x555555, 0.4, 0.5), 8), 0, 0.25, 0)); ch.add(at(box(0.5, 0.25, 0.02, M(0xd8343a, 0.6)), 0, 1.2, 0.32)); }
-hang(beachArt, 7.03, 1.85, 4.9, -Math.PI / 2, 1.4, 0.45);
+{ const dip = (frame) => (x, W, H) => { x.fillStyle = '#f6f2e6'; x.fillRect(0, 0, W, H); x.fillStyle = '#3a3a3a'; x.font = 'bold 18px serif'; x.textAlign = 'center'; x.fillText('Certificate', W / 2, H * 0.28); for (let i = 0; i < 4; i++) x.fillRect(W * 0.2, H * (0.42 + i * 0.1), W * 0.6, 2); x.fillStyle = '#c8a040'; x.beginPath(); x.arc(W * 0.25, H * 0.82, 10, 0, 7); x.fill(); };
+  [[4.45, 1.95, 0.42, 0.34], [4.95, 1.95, 0.42, 0.34], [5.4, 1.5, 0.36, 0.3], [4.95, 1.48, 0.4, 0.32], [4.95, 2.35, 0.3, 0.24]].forEach(([z, y, w, h]) => hang(dip(), 7.03, y, z, -Math.PI / 2, w, h));
+  hang((x, W, H) => { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(W * 0.5, H * 0.35, 18, 0, 7); x.fill(); x.fillStyle = '#ff3d7f'; x.beginPath(); x.arc(W * 0.75, H * 0.2, 9, 0, 7); x.fill(); x.strokeStyle = '#333'; x.lineWidth = 3; x.beginPath(); x.moveTo(W * 0.5, H * 0.5); x.lineTo(W * 0.5, H * 0.8); x.moveTo(W * 0.35, H * 0.62); x.lineTo(W * 0.65, H * 0.62); x.stroke(); }, 7.03, 1.48, 4.45, -Math.PI / 2, 0.26, 0.32); }
 { A2(cyl(0.02, 0.03, 1.8, black, 8), 1.6, 0.9, 4.35); A2(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.08, 0.15, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d0, emissiveIntensity: 1.2, side: THREE.DoubleSide })), 1.6, 1.85, 4.35); }
 { const ac = new THREE.Group(); ac.position.set(5.4, 0, 5.2); ac.rotation.y = -Math.PI * 0.62; apt.add(ac); const f = M(0x3c3d42, 0.95); ac.add(at(box(0.8, 0.4, 0.75, f), 0, 0.3, 0)); ac.add(at(box(0.8, 0.45, 0.14, f), 0, 0.65, -0.32)); [-0.38, 0.38].forEach(x => ac.add(at(box(0.12, 0.3, 0.75, f), x, 0.55, 0))); }
 { const clk = A2(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.04, 28), M(0xf6f6f6, 0.4)), 7.0, 2.5, 6.97); clk.rotation.z = Math.PI / 2; A2(box(0.01, 0.12, 0.012, black), 6.97, 2.54, 6.97); A2(box(0.01, 0.012, 0.09, black), 6.97, 2.5, 7.01); }
@@ -865,7 +872,7 @@ function aptTick(dt, t) { const f = apt.userData.fish; if (!f) return; camera.ge
 const FAMILY = {
   Jax: { g: { m: 'short', c: 'white', p: 'jx:ink', h: 0.48 }, line: "Mrrp! It's me, Jax!", note: 'tuxedo' },
   Archer: { g: { m: 'short', c: 'archer', p: '', h: 0.5 }, line: 'Archer wants chin scratches!', note: 'tabby' },
-  Minnie: { g: { m: 'short', c: 'minnie', p: '', h: 0.37 }, line: 'Minnie is little but mighty!', note: 'little tabby' },
+  Minnie: { g: { m: 'short', c: 'minnie', p: '', h: 0.27 }, line: 'Minnie is little but mighty!', note: 'little tabby' },
   Taters: { g: { m: 'short', c: 'white', p: 'bi:ink', h: 0.46 }, line: 'Taters says hi, Alice!', passed: true },
   Cosmo: { g: { m: 'short', c: null, p: '', h: 0.53 }, line: 'Cosmo loves a cozy lap!', passed: true },
   Rusty: { g: { m: 'short', c: 'golden', p: '', h: 0.55 }, line: 'Rusty gives the best head bonks!', passed: true },
@@ -991,16 +998,16 @@ function newKitten(extra) {
 function adoptKitten(bi) {
   if (bi == null || !unlocked(bi)) { say('Pick a breed in the Breed Book first!'); return; }
   if (S.kittens.length >= MAX_KITTENS) { sfx.nope(); say('The nursery is full! That is a LOT of kittens.'); return; }
-  if (S.coins < 25) { sfx.nope(); say('Adopting a kitten costs 25 fish coins.'); return; }
-  S.coins -= 25; const d = newKitten({ breed: bi });
+  if (S.coins < 15) { sfx.nope(); say('Adopting a kitten costs 15 fish coins.'); return; }
+  S.coins -= 15; const d = newKitten({ breed: bi });
   S.kittens.push(d); spawnKitten(d, S.kittens.length - 1); sfx.levelup(); toast('You adopted ' + d.name + '!', 'A ' + kname(d) + ' kitten. Find them in the nursery!'); gain(0, 5, ''); save();
 }
 const sameSet = (x, y) => x.length === y.length && x.every(v => y.includes(v));
 function breedKitten(mom, dad) {
   if (mom == null || dad == null) { sfx.nope(); say('Pick a Mom and a Dad first!'); return; }
   if (S.kittens.length >= MAX_KITTENS) { sfx.nope(); say('The nursery is full! That is a LOT of kittens.'); return; }
-  if (S.coins < 15) { sfx.nope(); say('Making a kitten costs 15 fish coins.'); return; }
-  S.coins -= 15; qAdd('breed');
+  if (S.coins < 10) { sfx.nope(); say('Making a kitten costs 10 fish coins.'); return; }
+  S.coins -= 10; qAdd('breed');
   const a = BREEDS[mom], b = BREEDS[dad]; let d, discovered = null;
   if (mom === dad) d = newKitten({ breed: mom });
   else {
@@ -1224,7 +1231,7 @@ function spawnFishCoin() {
   pickable(g, () => { scene.remove(g); fishCoins.splice(fishCoins.indexOf(fc), 1); gain(5, 1, '+5 fish coins'); qAdd('coin'); });
 }
 for (let i = 0; i < 12; i++) spawnFishCoin();
-setInterval(() => { if (fishCoins.length < 14) spawnFishCoin(); }, 7000);
+setInterval(() => { if (fishCoins.length < 20) spawnFishCoin(); }, 4500);
 
 // ---------- progress ----------
 function gain(coins, xp, msg) {
@@ -1359,8 +1366,8 @@ function drawBook() {
   const sel = bookSel;
   btn('Set as Mom', 30, 790, 240, '#ffb3d1', () => { if (sel == null) return; bookMom = sel; drawMenu(); });
   btn('Set as Dad', 280, 790, 240, '#b3dcff', () => { if (sel == null) return; bookDad = sel; drawMenu(); });
-  btn('Adopt (25 fish)', 530, 790, 240, '#ffffff', () => { adoptKitten(sel); drawMenu(); });
-  btn('Make kitten (15)', 780, 790, 250, '#8be38b', () => { breedKitten(bookMom, bookDad); drawMenu(); });
+  btn('Adopt (15 fish)', 530, 790, 240, '#ffffff', () => { adoptKitten(sel); drawMenu(); });
+  btn('Make kitten (10)', 780, 790, 250, '#8be38b', () => { breedKitten(bookMom, bookDad); drawMenu(); });
   btn('Close', 1040, 790, 230, '#ff7eb6', () => { menu.visible = false; mode = 'play'; showPreview(null); });
   ctx.fillStyle = '#fff'; ctx.font = `500 30px ${FONT}`; ctx.textAlign = 'center';
   ctx.fillText('Mom: ' + (bookMom != null ? BREEDS[bookMom].name : '?') + '      Dad: ' + (bookDad != null ? BREEDS[bookDad].name : '?'), 650, 920);
@@ -1508,7 +1515,7 @@ const crown = new THREE.Group(); for (let i = 0; i < 5; i++) { const a = i / 5 *
 crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 16), GOLD));
 const ctrls = [0, 1].map(i => {
   const c = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i);
-  rig.add(c); rig.add(grip);
+  lift.add(c); lift.add(grip);
   const paw = new THREE.Group(); const pad = at(new THREE.Mesh(new THREE.SphereGeometry(0.055, 24, 16), pawMat), 0, 0, 0.02); pad.scale.set(1, 0.7, 1.25); paw.add(pad);
   const leg = at(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.16, 16), pawMat), 0, 0.01, 0.11); leg.rotation.x = Math.PI / 2; paw.add(leg);
   [[-0.032, -0.045], [-0.011, -0.058], [0.011, -0.058], [0.032, -0.045]].forEach(([x, z]) => { paw.add(at(new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), beanMat), x, -0.03, z + 0.01)); });
@@ -1603,10 +1610,10 @@ function keepOut() {
 
 // ---------- Alice's closet: dress-up and her look ----------
 const WEAR = [
-  { id: 'collar', name: 'Bell Collar', cost: 10 },
-  { id: 'sparkle', name: 'Sparkly Fur', cost: 20 },
-  { id: 'wings', name: 'Wings', cost: 30 },
-  { id: 'crown', name: 'Crown', cost: 40 },
+  { id: 'collar', name: 'Bell Collar', cost: 6 },
+  { id: 'sparkle', name: 'Sparkly Fur', cost: 12 },
+  { id: 'wings', name: 'Wings', cost: 18 },
+  { id: 'crown', name: 'Crown', cost: 25 },
 ];
 const EYES = [
   { id: 'odd', name: 'Blue + Green', e: ['#3d8fe8', '#3fbf4c'] },
@@ -1819,14 +1826,15 @@ let world = 'town', portalCool = 0;
 const keepShown = new Set([jungle, rig, menu, tpMarker, ghost, myWings, ...ctrls.map(s => s.dot)]);
 const townThings = scene.children.filter(o => !keepShown.has(o) && !o.isLight);
 function goTo(w, from) {
-  const was = world; world = w; portalCool = 2; const inJ = w === 'jungle', inS = w === 'spooky', away = inJ || inS;
+  const was = world; world = w; portalCool = 2; const inJ = w === 'jungle', inS = w === 'spooky', inT = w === 'theater', away = inJ || inS || inT; theater.visible = inT; if (was === 'theater' && !inT) leaveTheater();
   jungle.visible = inJ; spooky.visible = inS; townThings.forEach(o => { if (o.userData.keepVis === undefined) o.userData.keepVis = o.visible; o.visible = away ? false : o.userData.keepVis; });
   setNight(inS);
   if (inJ) { qAdd('jungle'); teleportTo(new THREE.Vector3(JX, 0, JZ + 6.5)); chestOpen = false; lid.rotation.x = 0; lid.position.set(0, 0.64, 0); jungleCoins(); toast('Welcome to the Jungle!', 'Find the treasure chest and the parrots'); }
   else if (inS) { enterSpooky(); }
+  else if (inT) { enterTheater(); }
   else if (was === 'spooky') { teleportTo(new THREE.Vector3(GATE.x + 2.5, 0, GATE.z - 2.5)); leaveSpooky(); toast('Back in Cat Town!', 'You were SO brave!'); }
   else { teleportTo(new THREE.Vector3(26.3, 0, -1.4)); toast('Back in Cat Town!', ''); }
-  sfx.levelup(); snapFace(inJ || inS ? 0 : Math.PI / 2);
+  sfx.levelup(); snapFace(inJ || inS || inT ? 0 : Math.PI / 2);
   S.kittens && kittens.forEach(k => { if (k.d.follow) { camera.getWorldPosition(camWorld); k.c.obj.position.set(camWorld.x + 0.8, 0, camWorld.z + 0.4); } });
 }
 function snapFace(a) { if (!renderer.xr.isPresenting) yaw = a; }
@@ -1916,9 +1924,9 @@ function drawTravel() {
   ctx.fillStyle = '#fff'; ctx.font = `700 64px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText('Go places', 50, 70);
   ctx.textAlign = 'right'; ctx.fillStyle = '#ffd6f0'; ctx.font = `500 34px ${FONT}`; ctx.fillText('Pick a spot and zoom there!', 1250, 74);
   travelSpots().forEach((sp, i) => {
-    const col = i % 3, row = Math.floor(i / 3), x = 40 + col * 412, y = 140 + row * 140;
-    roundRect(ctx, x, y, 392, 118, 40, sp[1]); ctx.fillStyle = '#3a1d55'; ctx.textAlign = 'center'; let fs = 42; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(sp[0]).width > 360 && fs > 26) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; } ctx.fillText(sp[0], x + 196, y + 60);
-    menuButtons.push({ x, y, w: 392, h: 118, fn: () => travelTo(sp) });
+    const col = i % 3, row = Math.floor(i / 3), x = 40 + col * 412, y = 130 + row * 132;
+    roundRect(ctx, x, y, 392, 112, 40, sp[1]); ctx.fillStyle = '#3a1d55'; ctx.textAlign = 'center'; let fs = 42; ctx.font = `700 ${fs}px ${FONT}`; while (ctx.measureText(sp[0]).width > 360 && fs > 26) { fs -= 2; ctx.font = `700 ${fs}px ${FONT}`; } ctx.fillText(sp[0], x + 196, y + 57);
+    menuButtons.push({ x, y, w: 392, h: 112, fn: () => travelTo(sp) });
   });
   roundRect(ctx, 450, 850, 400, 96, 48, '#ffffff'); ctx.fillStyle = '#3a1d55'; ctx.font = `700 40px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Back', 650, 900);
   menuButtons.push({ x: 450, y: 850, w: 400, h: 96, fn: () => { page = 'build'; drawMenu(); } });
@@ -2148,6 +2156,7 @@ const swords = ctrls.map(s => { const sw = new THREE.Group(); sw.add(at(cyl(0.01
   const blade = at(box(0.03, 0.012, 0.75, swordMat), 0, 0, -0.42); sw.add(blade); sw.add(at(box(0.14, 0.02, 0.03, GOLD), 0, 0, -0.06)); sw.visible = false; s.grip.add(sw); sw.position.set(0, 0.02, -0.02); return { sw, tip: new THREE.Vector3(), prev: new THREE.Vector3(), has: false }; });
 const beams = [];
 function fireBlaster(rc) {
+  if (S.blaster === 'yarn') return throwYarn(rc);
   const o = rc.ray.origin.clone(), d = rc.ray.direction.clone(), water = S.blaster === 'water';
   const targets = zombies.filter(z => !z.cured && z.rise <= 0).map(z => z.hit);
   const h = targets.length ? new THREE.Raycaster(o, d, 0, 25).intersectObjects(targets, false)[0] : null;
@@ -2234,8 +2243,8 @@ function spookyTick(dt, t) {
     if (speed > 1.2) zombies.forEach(z => { if (z.cured || z.rise > 0 || z.swordCd > 0) return; const zc = z.g.getWorldPosition(tmpV2).add(new THREE.Vector3(0, 0.35, 0)); const base = new THREE.Vector3(0, 0, -0.1).applyMatrix4(w.sw.matrixWorld);
       const seg = new THREE.Line3(base, w.tip), cp = seg.closestPointToPoint(zc, true, new THREE.Vector3()); if (cp.distanceTo(zc) < 0.4) { z.swordCd = 0.4; qAdd('swordHit'); hurtZombie(z, 'sword'); s.src?.gamepad?.hapticActuators?.[0]?.pulse?.(0.6, 60); } });
     zombies.forEach(z => z.swordCd = (z.swordCd || 0) - dt / 2);
-    const gp = s.src?.gamepad; const bBtn = !!(gp?.buttons[5]?.pressed); if (bBtn && !s.prevB) { S.blaster = S.blaster === 'laser' ? 'water' : 'laser'; say('Blaster: ' + (S.blaster === 'laser' ? 'LASER!' : 'WATER SQUIRTER!')); save(); } s.prevB = bBtn; });
-  ctrls.forEach(s => { if (s.src?.handedness !== 'right') return; const gp = s.src?.gamepad; const bBtn = !!(gp?.buttons[5]?.pressed); if (bBtn && !s.prevB) { S.blaster = S.blaster === 'laser' ? 'water' : 'laser'; say('Blaster: ' + (S.blaster === 'laser' ? 'LASER!' : 'WATER SQUIRTER!')); save(); } s.prevB = bBtn; });
+    const gp = s.src?.gamepad; const bBtn = !!(gp?.buttons[5]?.pressed); if (bBtn && !s.prevB) { S.melee = S.melee === 'fish' ? 'sword' : 'fish'; showMelee(); say(S.melee === 'fish' ? 'GIANT FISH SLAP!' : 'Sparkle sword!'); save(); } s.prevB = bBtn; });
+  ctrls.forEach(s => { if (s.src?.handedness !== 'right') return; const gp = s.src?.gamepad; const bBtn = !!(gp?.buttons[5]?.pressed); if (bBtn && !s.prevB) { S.blaster = S.blaster === 'laser' ? 'water' : S.blaster === 'water' ? 'yarn' : 'laser'; say('Blaster: ' + ({ laser: 'LASER!', water: 'WATER SQUIRTER!', yarn: 'YARN BALL THROW!' })[S.blaster]); save(); } s.prevB = bBtn; });
 }
 
 // chapter 6 and the Puppy Park where saved puppies live
@@ -2245,6 +2254,356 @@ CHAPTERS.push({ title: 'Brave Cat', reward: 'puppypark', prize: 'a Puppy Park fo
   { id: 'both', text: 'Save a puppy with the sword AND with the laser', goal: 2, get: () => (qv('swordCure') > 0 ? 1 : 0) + (qv('laserCure') > 0 ? 1 : 0) }] });
 EXP_NAMES.puppypark = 'Puppy Park';
 if (S.exp.includes('puppypark')) buildExpansion('puppypark', false);
+
+// ================= Round 3: Alice's second questionnaire =================
+// ---------- solid furniture: tall things block her, low things (beds, sofas) she hops onto ----------
+const solids = [], invis = new THREE.MeshBasicMaterial({ visible: false });
+function addSolid(parent, x0, z0, x1, z1, h, step, y0 = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h - y0, z1 - z0), invis); m.position.set((x0 + x1) / 2, (h + y0) / 2, (z0 + z1) / 2); parent.add(m);
+  m.userData.step = step; parent.updateMatrixWorld(true); const s = { m, bb: new THREE.Box3().setFromObject(m), step, on: true }; solids.push(s); climbables.push(m); return s;
+}
+// a tabletop you can walk under but pounce onto
+function addTop(parent, x0, z0, x1, z1, h) { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, 0.04, z1 - z0), invis); m.position.set((x0 + x1) / 2, h - 0.02, (z0 + z1) / 2); parent.add(m); parent.updateMatrixWorld(true); climbables.push(m); return m; }
+// Dad's Apartment (floor-plan coordinates)
+[[10.65, 3.25, 11.85, 5.45, 0.66, true], [10.58, 5.7, 11.1, 6.95, 0.85], [12.6, 3.08, 13.15, 3.98, 2.0], [12.55, 4.2, 13.15, 5.2, 0.75], // Alice's room
+ [12.6, 7.42, 13.12, 7.62, 1.9], [12.3, 7.48, 12.58, 7.76, 1.8], [12.3, 8.0, 12.8, 8.5, 1.3], [11.2, 8.05, 12.0, 8.5, 0.85], [10.15, 8.0, 11.05, 8.5, 0.75], // foyer
+ [2.0, 4.06, 4.6, 5.0, 0.47, true], [4.0, 4.06, 4.9, 5.97, 0.47, true], [2.95, 5.55, 3.85, 6.45, 0.43, true], [2.65, 7.67, 4.15, 8.08, 0.76], [6.32, 4.15, 7.02, 5.65, 0.77], [5.0, 4.8, 5.8, 5.6, 0.5, true], // living room
+ [7.67, 5.66, 8.53, 5.98, 2.0], [8.1, 2.6, 8.85, 3.4, 1.8], [8.1, 3.42, 8.73, 5.58, 0.9], [9.94, 3.35, 10.56, 5.6, 0.9], // bookshelf, kitchen
+ [7.25, 0.3, 7.75, 0.7, 0.85], [8.65, 1.55, 9.45, 1.95, 0.52, true], // bathroom
+ [2.1, 1.95, 3.7, 3.98, 0.62, true], [1.45, 3.52, 1.95, 3.92, 0.6, true], [3.85, 3.52, 4.35, 3.92, 0.6, true], [2.05, 0.25, 3.15, 0.75, 0.9], [3.35, 0.25, 3.75, 0.6, 1.9]] // Dad's room
+  .forEach(([a, b, c, d, h, st]) => addSolid(apt, a, b, c, d, h, !!st));
+addTop(apt, 1.05, 6.2, 1.85, 7.5, 0.79); // dining table: walk under it, or pounce on top
+// her closet door (closed until she opens it) and the secret hideout behind it
+const closetSolid = addSolid(apt, 13.1, 5.8, 13.22, 6.65, 2.0, false);
+const R3 = { hints: {}, hintCd: 0, giantK: 0, giantT: 0, potionCd: 0 };
+function hint(k, a, b) { if (R3.hintCd > 0) return; S.hints = S.hints || {}; if ((S.hints[k] || 0) >= 3) return; S.hints[k] = (S.hints[k] || 0) + 1; R3.hintCd = 25; toast(a, b); save(); }
+const POUNCE_TIP = () => renderer.xr.isPresenting ? 'Push the RIGHT stick forward, put the pink ring on top, then let go!' : 'In the headset: push the right stick forward, aim the ring on top, let go';
+const catR = c => c._r || (c._r = (() => { const b = new THREE.Box3().setFromObject(c.obj), sz = b.getSize(new THREE.Vector3()); return Math.max(0.12, Math.max(sz.x, sz.z) * 0.42); })());
+function solidTick() {
+  if (R3.giantK > 0.02) return;
+  camera.getWorldPosition(camWorld); const ry = rig.position.y, Rr = 0.17;
+  for (const s of solids) { if (!s.on) continue; const b = s.bb; if (b.max.y <= ry + 0.04) continue;
+    if (camWorld.x < b.min.x - Rr || camWorld.x > b.max.x + Rr || camWorld.z < b.min.z - Rr || camWorld.z > b.max.z + Rr) continue;
+    if (s.step && b.max.y - ry < 0.68) { if (camWorld.x > b.min.x && camWorld.x < b.max.x && camWorld.z > b.min.z && camWorld.z < b.max.z) { rig.position.y = b.max.y; fallV = 0; sfx.pad(); hint('hop', 'Hop!', 'Walk onto low things like beds and sofas and you hop right up'); } continue; }
+    const dl = camWorld.x - (b.min.x - Rr), dr = b.max.x + Rr - camWorld.x, db = camWorld.z - (b.min.z - Rr), df = b.max.z + Rr - camWorld.z, m = Math.min(dl, dr, db, df);
+    if (m === dl) { rig.position.x -= dl; camWorld.x -= dl; } else if (m === dr) { rig.position.x += dr; camWorld.x += dr; } else if (m === db) { rig.position.z -= db; camWorld.z -= db; } else { rig.position.z += df; camWorld.z += df; }
+    if (b.max.y - ry < 2.3) hint('pounce', 'Pounce up!', POUNCE_TIP()); }
+  // cats are solid too: she bumps into them instead of walking through
+  if (ry < 0.3) { const all = townCats.concat(kittens.map(k => k.c)); for (const c of all) { const o = c.obj; if (!o.visible || o.parent !== scene || o.position.y > ry + 0.35) continue;
+    let dx = camWorld.x - o.position.x, dz = camWorld.z - o.position.z, d = Math.hypot(dx, dz); const r = catR(c); if (d < 1e-4) { dx = 1e-3; dz = 0; d = 1e-3; } if (d < r) { const k = (r - d) / d; rig.position.x += dx * k; rig.position.z += dz * k; camWorld.x += dx * k; camWorld.z += dz * k; } } }
+}
+// climbing help: show how to pounce when she's next to something she could climb
+let climbScanT = 0;
+function climbHelpTick(dt) { if ((climbScanT -= dt) > 0) return; climbScanT = 1; camera.getWorldPosition(camWorld);
+  for (const m of climbables) { if ((!m.visible && m.material !== invis) || m.userData.step) continue; const p = m.getWorldPosition(tmpV); const dy = p.y - rig.position.y; if (dy < 0.5 || dy > 2.6) continue; if (Math.hypot(p.x - camWorld.x, p.z - camWorld.z) < 1.1) { hint('pounce', 'Pounce up!', POUNCE_TIP()); return; } } }
+
+// ---------- paws meet the floor: learn where her hands really touch down and line the floor up with it ----------
+const pawLows = [];
+{ const orig = pawStep; pawStep = function (s) { if (s.lowY != null && s.lowY < 8) { pawLows.push(s.lowY); if (pawLows.length > 9) pawLows.shift(); } s.lowY = 9; return orig(s); }; }
+function liftTick(dt) {
+  if (!renderer.xr.isPresenting || S.walk === 'stick') return;
+  ctrls.forEach(s => { if (s.src) s.lowY = Math.min(s.lowY ?? 9, s.pos.y); });
+  if (pawLows.length < 3) return; const so = [...pawLows].sort((a, b) => a - b), med = so[Math.floor(so.length / 2)];
+  const target = Math.max(-0.45, Math.min(0.25, 0.05 - med)); lift.position.y += (target - lift.position.y) * Math.min(1, dt * 1.5);
+}
+
+// ---------- shared animated screens (TVs, the theater) ----------
+function tvDraw(x, W, H, mode, t) {
+  if (mode === 'cat') { x.fillStyle = '#8fd8ff'; x.fillRect(0, 0, W, H); x.fillStyle = '#7ccf6a'; x.fillRect(0, H * 0.72, W, H * 0.28);
+    const bx = (t * 60) % (W + 80) - 40, by = H * 0.6 - Math.abs(Math.sin(t * 4)) * H * 0.18, r = H * 0.14;
+    x.fillStyle = '#ff9a3d'; x.beginPath(); x.arc(bx, by, r, 0, 7); x.fill(); [-1, 1].forEach(s => { x.beginPath(); x.moveTo(bx + s * r * 0.9, by - r * 0.3); x.lineTo(bx + s * r * 0.5, by - r * 1.4); x.lineTo(bx + s * r * 0.1, by - r * 0.8); x.fill(); });
+    x.fillStyle = '#222'; [-1, 1].forEach(s => { x.beginPath(); x.arc(bx + s * r * 0.38, by - r * 0.1, r * 0.12, 0, 7); x.fill(); }); x.fillStyle = '#ff6aa0'; x.beginPath(); x.arc(bx, by + r * 0.2, r * 0.1, 0, 7); x.fill();
+    const yx = (bx + 90) % W; x.fillStyle = '#ff4fa0'; x.beginPath(); x.arc(yx, H * 0.68, r * 0.5, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = `bold ${Math.round(H * 0.12)}px sans-serif`; x.fillText('CAT TV', W * 0.05, H * 0.16); }
+  else if (mode === 'fish') { x.fillStyle = '#1f5fa8'; x.fillRect(0, 0, W, H); for (let i = 0; i < 7; i++) { const fx = (t * (30 + i * 9) + i * 80) % (W + 60) - 30, fy = H * (0.15 + i * 0.11) + Math.sin(t * 2 + i) * 8; x.fillStyle = ['#ff8a1f', '#ffd23f', '#ff3d7f', '#7ad3ff'][i % 4]; x.beginPath(); x.ellipse(fx, fy, 16, 9, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(fx - 14, fy); x.lineTo(fx - 26, fy - 8); x.lineTo(fx - 26, fy + 8); x.fill(); }
+    x.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 10; i++) { x.beginPath(); x.arc((i * 53) % W, H - ((t * 40 + i * 37) % H), 3, 0, 7); x.fill(); } }
+  else if (mode === 'rainbow' || mode === 'dance') { const cols = ['#ff4d4d', '#ff9a3d', '#ffd84d', '#5fd36a', '#4fb6ff', '#b36bff']; for (let i = 0; i < 12; i++) { x.fillStyle = cols[(i + Math.floor(t * 4)) % 6]; x.fillRect(i * W / 12, 0, W / 12 + 1, H); }
+    for (let i = 0; i < 5; i++) { const cx = W * (0.15 + i * 0.18), cy = H * 0.6 + Math.sin(t * 8 + i) * H * 0.08; x.fillStyle = '#1a1030'; x.beginPath(); x.arc(cx, cy, H * 0.09, 0, 7); x.fill(); x.fillRect(cx - H * 0.06, cy, H * 0.12, H * 0.2); [-1, 1].forEach(s => { x.beginPath(); x.moveTo(cx + s * H * 0.08, cy - H * 0.02); x.lineTo(cx + s * H * 0.05, cy - H * 0.14); x.lineTo(cx, cy - H * 0.06); x.fill(); }); } }
+  else if (mode === 'show') { x.fillStyle = '#3a0a2a'; x.fillRect(0, 0, W, H); x.fillStyle = '#ffd23f'; x.font = `bold ${Math.round(H * 0.16)}px sans-serif`; x.textAlign = 'center'; x.fillText('CAT SHOW', W / 2, H * 0.4); x.font = `${Math.round(H * 0.09)}px sans-serif`; x.fillStyle = '#fff'; x.fillText('Tap your favorite cat to pick the winner!', W / 2, H * 0.62); x.textAlign = 'left';
+    for (let i = 0; i < 14; i++) { x.fillStyle = `hsl(${(i * 40 + t * 120) % 360},90%,65%)`; x.beginPath(); x.arc(((i * 97) % W), (i * 61 + t * 60) % H, 4, 0, 7); x.fill(); } }
+  else if (mode === 'swirl') { x.fillStyle = '#2a0f4a'; x.fillRect(0, 0, W, H); for (let i = 0; i < 8; i++) { x.strokeStyle = ['#b07cff', '#5fd0ff', '#ff7eb6'][i % 3]; x.lineWidth = 8; x.beginPath(); x.arc(W / 2, H / 2, 8 + i * H * 0.06, t * 2 + i, t * 2 + i + 3.6); x.stroke(); } }
+  else { x.fillStyle = '#0a0a10'; x.fillRect(0, 0, W, H); }
+}
+function makeScreen(w, h, cw = 256) { const c = document.createElement('canvas'); c.width = cw; c.height = Math.round(cw * h / w); const tex = new THREE.CanvasTexture(c); tex.colorSpace = SRGB;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); m.userData = { c, x: c.getContext('2d'), tex, mode: 'off' }; tvDraw(m.userData.x, c.width, c.height, 'off', 0); tex.needsUpdate = true; return m; }
+const screens = [];
+function screenTick(t) { for (const s of screens) { const u = s.userData; if (u.mode === 'off' && u.drawnOff) continue; if (!s.visible || !s.parent?.visible) continue; s.getWorldPosition(tmpV); camera.getWorldPosition(camWorld); if (tmpV.distanceTo(camWorld) > 25) continue; tvDraw(u.x, u.c.width, u.c.height, u.mode, t); u.tex.needsUpdate = true; u.drawnOff = u.mode === 'off'; } }
+
+// ---------- Dad's Apartment: the things Alice said were missing, and her wishes for her room ----------
+{ // foyer: tall leaning mirror with a weathered wood frame by the front door
+  const g = new THREE.Group(); g.position.set(12.86, 0, 7.5); g.rotation.x = -0.08; apt.add(g); g.add(at(box(0.5, 1.85, 0.06, M(0x8a7a62, 0.9)), 0, 0.93, 0)); g.add(at(box(0.4, 1.72, 0.01, new THREE.MeshStandardMaterial({ color: 0xd6e4f0, metalness: 1, roughness: 0.05 })), 0, 0.93, 0.035)); }
+{ // standing coat rack with coats and a hat in the entrance corner
+  const g = new THREE.Group(); g.position.set(12.44, 0, 7.62); apt.add(g); const wood = M(0x3a2414, 0.7); g.add(at(cyl(0.025, 0.03, 1.75, wood, 8), 0, 0.88, 0)); [0, 1, 2, 3].forEach(k => { const leg = at(box(0.3, 0.03, 0.04, wood), 0, 0.03, 0); leg.rotation.y = k * Math.PI / 2; leg.position.set(Math.cos(k * Math.PI / 2) * 0.13, 0.03, Math.sin(k * Math.PI / 2) * 0.13); g.add(leg); });
+  [[0.0, 0x2a3a5a], [2.1, 0x8a2a2a], [4.2, 0x3a3a3a]].forEach(([a, col]) => { const coat = at(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, 0.9, 10), M(col, 0.95)), Math.cos(a) * 0.1, 1.2, Math.sin(a) * 0.1); g.add(coat); });
+  g.add(at(cyl(0.1, 0.12, 0.08, M(0xd9a33a, 0.8), 14), 0.05, 1.78, 0)); }
+// mountain-lake panorama over the arch (dining side), and family photos down the hall
+hang((x, W, H) => { const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#9cc8ec'); gr.addColorStop(1, '#e8f2fa'); x.fillStyle = gr; x.fillRect(0, 0, W, H); x.fillStyle = '#7a86a8'; x.beginPath(); x.moveTo(0, H * 0.55); [0.1, 0.22, 0.3, 0.42, 0.5, 0.62, 0.75, 0.88, 1].forEach((p, i) => x.lineTo(W * p, H * (i % 2 ? 0.2 : 0.45))); x.lineTo(W, H * 0.6); x.lineTo(0, H * 0.6); x.fill(); x.fillStyle = '#f4f8fc'; [0.22, 0.5, 0.75].forEach(p => { x.beginPath(); x.moveTo(W * p, H * 0.2); x.lineTo(W * p - 10, H * 0.28); x.lineTo(W * p + 10, H * 0.28); x.fill(); });
+  x.fillStyle = '#3fa8c8'; x.fillRect(0, H * 0.6, W, H * 0.4); x.fillStyle = '#1f4a2a'; for (let i = 0; i < 9; i++) { const px = (i < 4 ? i * 0.05 : 0.7 + i * 0.03) * W; x.beginPath(); x.moveTo(px, H * 0.95); x.lineTo(px + 9, H * 0.45); x.lineTo(px + 18, H * 0.95); x.fill(); } }, 7.15, 2.47, 6.97, Math.PI / 2, 2.0, 0.42);
+[[3.55, 1.55, 0.3, 0.36], [4.1, 1.8, 0.26, 0.3], [4.5, 1.45, 0.32, 0.26], [5.0, 1.75, 0.28, 0.34], [3.7, 2.1, 0.22, 0.26]].forEach(([z, y, w, h], i) => hang((x, W, H) => { x.fillStyle = ['#d8c8a8', '#c8d8e8', '#e8d0d8', '#d0e0c8', '#e0d8c0'][i]; x.fillRect(0, 0, W, H); x.fillStyle = '#5a4a3a'; x.beginPath(); x.arc(W * 0.5, H * 0.38, W * 0.14, 0, 7); x.fill(); x.fillRect(W * 0.3, H * 0.52, W * 0.4, H * 0.4); }, 7.17, y, z, Math.PI / 2, w, h));
+{ // marble shower walls
+  const marble = cvTex(128, 256, (x, W, H) => { x.fillStyle = '#e8e8ea'; x.fillRect(0, 0, W, H); x.strokeStyle = 'rgba(120,120,130,0.45)'; for (let i = 0; i < 9; i++) { x.lineWidth = 1 + Math.random() * 2; x.beginPath(); x.moveTo(Math.random() * W, 0); for (let k = 1; k < 6; k++) x.lineTo(Math.random() * W, k * H / 5); x.stroke(); } });
+  const mm = new THREE.MeshStandardMaterial({ map: marble, roughness: 0.25 }); A2(box(1.1, 2.1, 0.02, mm), 8.9, 1.1, 0.27); A2(box(0.02, 2.1, 1.1, mm), 9.37, 1.1, 0.8); A2(cyl(0.12, 0.12, 0.02, STEEL, 16), 8.9, 2.0, 0.55); }
+{ // Dad's room: tall white shelf with speakers
+  A2(box(0.4, 1.9, 0.35, M(0xf6f6f6, 0.6)), 3.55, 0.95, 0.42); [0.12, 0.9].forEach(y => A2(box(0.26, 0.3, 0.24, M(0x1a1a1a, 0.5)), 3.55, y + 0.15, 0.46)); }
+// Alice's room: the honey wood dresser with her TV, toys and plushies; the tall black wardrobe; a desk; posters; her art
+const aliceTV = makeScreen(0.62, 0.36);
+{ const g = new THREE.Group(); g.position.set(10.84, 0, 6.32); g.rotation.y = Math.PI / 2; apt.add(g); const hw = M(0xb07a3e, 0.55);
+  g.add(at(box(1.22, 0.85, 0.5, hw), 0, 0.43, 0)); for (let r = 0; r < 3; r++) for (let c = 0; c < 2; c++) { g.add(at(box(0.56, 0.24, 0.01, M(0x9a6a34, 0.6)), -0.3 + c * 0.6, 0.15 + r * 0.27, 0.255)); g.add(at(box(0.08, 0.02, 0.02, M(0x5a3a1a, 0.5)), -0.3 + c * 0.6, 0.15 + r * 0.27, 0.27)); }
+  g.add(at(box(0.68, 0.42, 0.05, black), -0.15, 1.09, -0.12)); aliceTV.position.set(-0.15, 1.09, -0.093); g.add(aliceTV); screens.push(aliceTV);
+  [0x2e4a8a, 0xd8343a, 0x3cb371, 0xffd23f, 0x8a2ee8].forEach((c, i) => g.add(at(box(0.04, 0.24, 0.17, M(c, 0.8)), 0.36 + i * 0.045, 0.98, -0.05)));
+  const pony = at(sph(0.13, M(0xff6aa0, 1)), -0.48, 0.98, 0.05); pony.scale.set(1, 1.1, 0.9); g.add(pony); g.add(at(sph(0.07, M(0xff6aa0, 1)), -0.48, 1.12, 0.12));
+  g.add(at(box(0.16, 0.06, 0.08, M(0x3a8ad8, 0.4)), 0.12, 0.88, 0.12)); g.add(at(box(0.12, 0.08, 0.08, M(0xffd23f, 0.5)), 0.3, 0.89, 0.14));
+  pickable(aliceTV, () => { const order = ['off', 'cat', 'fish', 'rainbow']; aliceTV.userData.mode = order[(order.indexOf(aliceTV.userData.mode) + 1) % 4]; sfx.ding(); if (aliceTV.userData.mode !== 'off') say('Alice\u2019s TV: ' + { cat: 'Cat TV!', fish: 'Fish Friends!', rainbow: 'Rainbow Dance!' }[aliceTV.userData.mode]); }); }
+{ const g = new THREE.Group(); g.position.set(12.87, 0, 3.53); apt.add(g); g.add(at(box(0.55, 2.0, 0.9, M(0x161618, 0.5)), 0, 1.0, 0)); g.add(at(box(0.01, 1.9, 0.01, M(0x444444, 0.4)), -0.28, 1.0, 0)); [-0.06, 0.06].forEach(z => g.add(at(box(0.02, 0.12, 0.02, STEEL), -0.29, 1.05, z)));
+  g.add(at(box(0.3, 0.3, 0.2, M(0xd8343a, 0.8)), 0.05, 2.15, 0.18)); const panda = at(sph(0.1, M(0xffffff, 0.9)), 0.05, 2.1, -0.22); g.add(panda); [-1, 1].forEach(s => g.add(at(sph(0.035, M(0x111111, 0.9)), 0.05 + s * 0.06, 2.19, -0.22)));
+  g.add(at(box(0.2, 0.22, 0.02, M(0xe8e0d0, 0.6)), -0.05, 2.11, -0.0)); }
+{ const g = new THREE.Group(); g.position.set(12.85, 0, 4.7); apt.add(g); g.add(at(box(0.6, 0.04, 1.0, M(0xffffff, 0.5)), 0, 0.74, 0)); [[-0.27, -0.46], [0.27, -0.46], [-0.27, 0.46], [0.27, 0.46]].forEach(([x, z]) => g.add(at(box(0.04, 0.72, 0.04, M(0xffffff, 0.5)), x, 0.36, z)));
+  g.add(at(sph(0.11, M(0x3a8ad8, 0.5)), 0.05, 0.9, -0.3)); g.add(at(cyl(0.015, 0.03, 0.06, GOLD, 8), 0.05, 0.78, -0.3)); g.add(at(cyl(0.05, 0.05, 0.1, M(0xff7eb6, 0.7), 12), 0.1, 0.81, 0.25));
+  [0xff3d3d, 0x3d8aff, 0x3dcf5a, 0xffd23f].forEach((c, i) => g.add(at(cyl(0.007, 0.007, 0.14, M(c, 0.5), 6), 0.1 + (i - 1.5) * 0.015, 0.92, 0.25)));
+  g.add(at(box(0.3, 0.01, 0.22, M(0xffffff, 0.8)), -0.05, 0.765, 0.05)); const ch = at(box(0.36, 0.06, 0.36, M(0xff9ec8, 0.8)), -0.55, 0.42, 0.0); g.add(ch); g.add(at(box(0.04, 0.4, 0.36, M(0xff9ec8, 0.8)), -0.72, 0.62, 0)); }
+const kidArt = (seed) => (x, W, H) => { x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); const r = (n) => (Math.sin(seed * 9.1 + n * 3.7) + 1) / 2; x.lineWidth = 6; x.lineCap = 'round';
+  for (let i = 0; i < 5; i++) { x.strokeStyle = ['#ff3d7f', '#ffd23f', '#3d8aff', '#3dcf5a', '#b36bff'][(i + seed) % 5]; x.beginPath(); x.moveTo(W * r(i), H * r(i + 1)); x.quadraticCurveTo(W * r(i + 2), H * r(i + 3), W * r(i + 4), H * r(i + 5)); x.stroke(); }
+  x.fillStyle = '#ff9a3d'; x.beginPath(); x.arc(W * 0.5, H * 0.55, W * 0.16, 0, 7); x.fill(); [-1, 1].forEach(s => { x.beginPath(); x.moveTo(W * (0.5 + s * 0.14), H * 0.48); x.lineTo(W * (0.5 + s * 0.1), H * 0.3); x.lineTo(W * (0.5 + s * 0.02), H * 0.44); x.fill(); }); x.fillStyle = '#222'; [-1, 1].forEach(s => { x.beginPath(); x.arc(W * (0.5 + s * 0.06), H * 0.53, 4, 0, 7); x.fill(); }); };
+[[11.0, 1.45, 0.32, 0.4, 1], [11.42, 1.65, 0.3, 0.3, 2], [11.0, 1.9, 0.28, 0.22, 3]].forEach(([xx, y, w, h, sd]) => hang(kidArt(sd), xx, y, 7.33, Math.PI, w, h)); // her drawings by the door
+hang((x, W, H) => { const g2 = x.createLinearGradient(0, 0, 0, H); g2.addColorStop(0, '#ffb6e0'); g2.addColorStop(1, '#b388ff'); x.fillStyle = g2; x.fillRect(0, 0, W, H); ['#ff4d4d', '#ff9a3d', '#ffd84d', '#5fd36a', '#4fb6ff', '#b36bff'].forEach((c, i) => { x.strokeStyle = c; x.lineWidth = 9; x.beginPath(); x.arc(W / 2, H * 0.62, W * 0.42 - i * 9, Math.PI, 0); x.stroke(); }); x.fillStyle = '#fff'; x.font = 'bold 26px sans-serif'; x.textAlign = 'center'; x.fillText('CATS RULE', W / 2, H * 0.9); }, 13.13, 1.7, 4.6, -Math.PI / 2, 0.55, 0.75);
+hang((x, W, H) => { x.fillStyle = '#1a1040'; x.fillRect(0, 0, W, H); for (let i = 0; i < 40; i++) { x.fillStyle = '#fff'; x.fillRect((i * 37) % W, (i * 53) % H, 2, 2); } x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(W * 0.7, H * 0.3, 22, 0, 7); x.fill(); x.fillStyle = '#9a9aa8'; x.beginPath(); x.arc(W * 0.35, H * 0.62, 34, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = 'bold 20px sans-serif'; x.textAlign = 'center'; x.fillText('SPACE CAT', W / 2, H * 0.94); }, 13.13, 1.75, 5.35, -Math.PI / 2, 0.42, 0.6);
+{ // stuffed animals and toys
+  const uni = new THREE.Group(); uni.position.set(12.2, 0, 3.4); uni.rotation.y = -0.6; apt.add(uni); const wh = M(0xfff4fa, 1); const b1 = at(sph(0.22, wh), 0, 0.22, 0); b1.scale.set(1, 0.9, 1.3); uni.add(b1); uni.add(at(sph(0.15, wh), 0, 0.42, 0.24)); { const hn = at(cone(0.035, 0.18, GOLD, 8), 0, 0.6, 0.3); hn.rotation.x = 0.4; uni.add(hn); }
+  ['#ff7eb6', '#ffd23f', '#7ad3ff', '#b388ff'].forEach((c, i) => uni.add(at(sph(0.05, M(new THREE.Color(c).getHex(), 1)), 0, 0.5 - i * 0.05, 0.12 - i * 0.05)));
+  const lady = at(sph(0.13, M(0xd8343a, 1)), 11.95, 0.12, 5.75); lady.scale.y = 0.75; apt.add(lady); [[-0.05, 0.04], [0.06, -0.03], [0.02, 0.07]].forEach(([dx, dz]) => apt.add(at(sph(0.03, M(0x111111, 1)), 11.95 + dx, 0.21, 5.75 + dz)));
+  const bear = new THREE.Group(); bear.position.set(11.3, 0.62, 5.1); apt.add(bear); bear.add(at(sph(0.12, M(0x9a6a3a, 1)), 0, 0.12, 0)); bear.add(at(sph(0.09, M(0x9a6a3a, 1)), 0, 0.3, 0)); [-1, 1].forEach(s => bear.add(at(sph(0.04, M(0x9a6a3a, 1)), s * 0.07, 0.38, 0)));
+  [[12.2, 5.4, 0xff3d3d], [12.32, 5.48, 0x3d8aff], [12.25, 5.6, 0xffd23f]].forEach(([x, z, c]) => A2(box(0.1, 0.1, 0.1, M(c, 0.6)), x, 0.1, z)); A2(sph(0.09, M(0x3dcf5a, 0.5)), 11.7, 0.1, 6.0); }
+// her secret hideout: open the closet door
+{ const pivot = new THREE.Group(); pivot.position.set(13.15, 0, 5.8); apt.add(pivot); const dr = at(box(0.05, 2.0, 0.85, M(0x5a3420, 0.6)), 0, 1.0, 0.425); pivot.add(dr); for (let k = 0; k < 4; k++) pivot.add(at(box(0.01, 0.35, 0.6, M(0x4a2a18, 0.6)), -0.03, 0.3 + k * 0.45, 0.425)); pivot.add(at(sph(0.035, GOLD), -0.05, 1.0, 0.75));
+  const nook = new THREE.Group(); apt.add(nook);
+  for (let i = 0; i < 14; i++) nook.add(at(sph(0.025, new THREE.MeshBasicMaterial({ color: [0xfff0a0, 0xffa0e0, 0xa0e0ff][i % 3] })), 13.3 + (i % 7) * 0.13, 1.9 - Math.sin(i) * 0.05, 5.42 + Math.floor(i / 7) * 1.45));
+  const bean = at(sph(0.3, M(0xb388ff, 1)), 13.75, 0.18, 6.1); bean.scale.y = 0.55; nook.add(bean); const pl = new THREE.PointLight(0xffd6f0, 1.6, 2.5); pl.position.set(13.7, 1.6, 6.15); nook.add(pl);
+  const chest = new THREE.Group(); chest.position.set(13.95, 0.04, 5.6); nook.add(chest); chest.add(at(box(0.36, 0.22, 0.26, M(0xff7eb6, 0.6)), 0, 0.11, 0)); const lid = at(box(0.38, 0.06, 0.28, GOLD), 0, 0.25, 0); chest.add(lid);
+  const note = bubble("Alice's secret hideout", 0.6); note.position.set(13.7, 1.35, 6.15); note.rotation.y = -Math.PI / 2; nook.add(note); nook.visible = false;
+  let open = false, chestDay = -1;
+  pickable(pivot, () => { open = !open; pivot.rotation.y = open ? -1.7 : 0; closetSolid.on = !open; nook.visible = open; sfx.ding(); if (open) { say('A secret hideout! Shh, only Alice knows about it.'); qAdd('secret'); } });
+  pickable(chest, () => { const d = new Date().getDate(); if (chestDay === d) { say('The secret chest is empty. Come back another day!'); return; } chestDay = d; lid.rotation.x = -1; gain(10, 5, 'Secret treasure! +10 fish'); sfx.levelup(); }); }
+
+// ---------- things to do at Dad's ----------
+const aptCats = () => ['Jax', 'Archer', 'Minnie'].map(n => townCats.find(c => c.name === n)).filter(Boolean);
+const HOME = {}; setTimeout(() => aptCats().forEach(c => HOME[c.name] = { p: c.obj.position.clone(), r: c.obj.rotation.y, lazy: c.lazy, room: c.room }), 0);
+function catsHome(c) { const h = HOME[c.name]; if (!h) return; c.obj.position.copy(h.p); c.obj.rotation.y = h.r; c.lazy = h.lazy; c.room = h.room; c.job = null; c.hidden = false; c.tag.visible = true; c.play(c.name === 'Archer' ? 'sleep' : 'idle', 0.3); }
+// 1. feed Jax, Archer and Minnie
+let feedCd = 0; const kibble = [];
+apt.userData.bowls.forEach((b, i) => { for (let k = 0; k < 8; k++) { const kb = at(sph(0.02, M(0x8a5a2a, 0.9)), (Math.random() - 0.5) * 0.12, 0.05, (Math.random() - 0.5) * 0.12); kb.visible = false; b.add(kb); kibble.push(kb); }
+  pickable(b, () => { if (feedCd > 0) { say('The cats are still eating!'); return; } feedCd = 30; kibble.forEach(k => k.visible = true); SND.noise(0.4, 0.4, 2500, 6000, 'bandpass');
+    aptCats().forEach((c, j) => { const bw = apt.userData.bowls[j % 2].getWorldPosition(new THREE.Vector3()); c.job = { kind: 'eat', tx: bw.x + (j === 2 ? 0.3 : 0) , tz: bw.z + 0.35 + (j === 2 ? 0.25 : 0), t: 7 }; c.lazy = true; c.room = null; c.obj.position.y = 0.04; });
+    qAdd('feedCats'); gain(3, 4, 'Dinner time! Jax, Archer and Minnie come running! +3'); }); });
+// 2. play: a yarn ball on the rug that Jax chases
+const yarnToy = at(sph(0.08, M(0xff4fa0, 0.9)), 3.0, 0.08, 6.7); apt.add(yarnToy); let yarnRoll = null;
+pickable(yarnToy, () => { const to = new THREE.Vector3(1.5 + Math.random() * 4.5, 0.08, 5.3 + Math.random() * 2.2); yarnRoll = { from: yarnToy.position.clone(), to, t: 0 }; sfx.ding();
+  const jax = aptCats().find(c => c.name === 'Jax'); if (jax && !jax.hidden) { const w = to.clone(); apt.localToWorld(w); jax.job = { kind: 'chase', tx: w.x, tz: w.z, t: 4 }; jax.lazy = true; } say('Jax pounces after the yarn!'); gain(0, 2, ''); });
+// 3. hide and seek
+const HIDES = [[1.0, 1.0], [8.95, 0.75], [9.2, 2.45], [13.7, 6.3], [1.45, 6.85], [0.75, 3.6], [6.5, 3.0], [12.2, 6.9]];
+let seek = null;
+const seekSign = bubble('Hide & Seek with the cats!', 0.9); seekSign.position.set(7.15, 1.6, 7.6); seekSign.rotation.y = Math.PI / 2; apt.add(seekSign);
+pickable(seekSign, () => { if (seek) { say('Find them! ' + seek.found + ' of 3 found.'); return; } const spots = [...HIDES].sort(() => Math.random() - 0.5); seek = { found: 0 };
+  aptCats().forEach((c, i) => { const w = aptW(spots[i][0], spots[i][1]); c.obj.position.set(w.x, 0.04, w.z); c.obj.rotation.y = Math.random() * 6; c.lazy = true; c.room = null; c.job = null; c.hidden = true; c.tag.visible = false; c.play('idle', 0); });
+  toast('Hide and seek!', 'Jax, Archer and Minnie are hiding somewhere in the apartment. Find them!'); sfx.meow(1.3); });
+{ const orig = petCat; petCat = function (c) { if (seek && c.hidden) { c.hidden = false; seek.found++; sfx.levelup(); say('You found ' + c.name + '! (' + seek.found + ' of 3)'); if (seek.found >= 3) { gain(15, 10, 'You found everyone! +15 fish'); seek = null; setTimeout(() => aptCats().forEach(catsHome), 2500); } return; } return orig(c); }; }
+// 4. knock things off tables, just like a cat (and sometimes the cats do it themselves)
+const knock = [];
+function knockable(mesh, lx, ly, lz, cx, cz) { mesh.position.set(lx, ly, lz); apt.add(mesh); const k = { m: mesh, home: new THREE.Vector3(lx, ly, lz), dir: new THREE.Vector3(lx - cx, 0, lz - cz).normalize(), t: -1 }; knock.push(k); pickable(mesh, () => knockOff(k, 'Alice')); return k; }
+function knockOff(k, who) { if (k.t >= 0) return; k.t = 0; SND.noise(0.15, 0.3, 1500, 900); setTimeout(() => { SND.noise(0.3, 0.6, 3000, 600); }, 450); say(who === 'Alice' ? 'Oops! Cats LOVE knocking things off tables!' : who + ' knocked it off the table! Bad kitty!'); gain(0, 1, ''); }
+knockable(cyl(0.05, 0.045, 0.1, M(0xffffff, 0.4), 14), 1.45, 0.84, 6.55, 1.45, 6.85); knockable(cyl(0.04, 0.04, 0.12, M(0xd8343a, 0.4), 12), 6.62, 0.83, 4.3, 6.67, 4.9);
+knockable(cyl(0.05, 0.05, 0.09, M(0x3a8ad8, 0.4), 14), 3.15, 0.47, 5.75, 3.4, 6.0); knockable(new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 10), M(0x3cb371, 0.6)), 8.4, 0.98, 4.9, 8.0, 4.5);
+let catKnockT = 40;
+// 5. cat naps in her bed; 6. feed the fish; 7. watch TV; 8. cook; 9. hidden treats
+let napT = 0, napCd = 0, napFx = 0;
+let fishFeedT = 0, fishCd = 0; const flakes = [];
+pickable(apt.userData.tank, () => { sfx.ding(); if (fishCd > 0) { say('Blub blub! The fish are full.'); return; } fishCd = 20; fishFeedT = 6; for (let i = 0; i < 10; i++) { const f = at(sph(0.012, M(0xff9a3d, 0.8)), (Math.random() - 0.5) * 0.3, 1.27, (Math.random() - 0.5) * 0.25); apt.userData.tank.add(f); flakes.push(f); } say('You fed the fish! Blub blub!'); gain(0, 2, ''); });
+const livingTV = makeScreen(1.2, 0.68); livingTV.position.set(3.4, 1.55, 7.995); livingTV.rotation.y = Math.PI; apt.add(livingTV); screens.push(livingTV);
+pickable(livingTV, () => { const order = ['off', 'cat', 'fish', 'rainbow']; livingTV.userData.mode = order[(order.indexOf(livingTV.userData.mode) + 1) % 4]; sfx.ding(); if (livingTV.userData.mode !== 'off') { say({ cat: 'Cat TV! Archer loves this one.', fish: 'Fish Friends! Minnie is watching too.', rainbow: 'Rainbow Dance party!' }[livingTV.userData.mode]); qAdd('tv'); } });
+const panFood = new THREE.Group(); panFood.position.set(10.22, 0.98, 4.27); apt.add(panFood); { const st = at(box(0.18, 0.04, 0.1, M(0xf28a7a, 0.6)), 0, 0, 0); panFood.add(st); panFood.add(at(box(0.18, 0.005, 0.02, M(0x8a3a2a, 0.6)), 0, 0.022, 0.02)); } panFood.visible = false;
+let cookT = 0; const steam = [];
+const stoveHit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.66), invis); stoveHit.position.set(10.22, 0.93, 4.42); apt.add(stoveHit);
+pickable(stoveHit, () => { if (panFood.visible) { panFood.visible = false; sfx.purr(); gain(0, 6, 'Yum! Alice cooked a tuna steak! +6 XP'); return; } if (cookT > 0) { say('Sizzle sizzle... almost ready!'); return; } cookT = 3.5; say('Alice is cooking! Sizzle sizzle...'); });
+pickable(panFood, () => { panFood.visible = false; sfx.purr(); gain(0, 6, 'Yum! Alice cooked a tuna steak! +6 XP'); });
+const TREATS = [[8.1, 2.06, 5.82], [11.95, 0.06, 3.15], [9.3, 0.06, 1.15], [8.48, 1.84, 3.0], [1.7, 0.64, 3.72], [8.45, 0.06, 9.3], [0.62, 1.0, 4.55], [1.6, 0.06, 7.3]];
+const treats = TREATS.map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); apt.add(g); g.add(at(box(0.12, 0.15, 0.05, M(0x7ad3ff, 0.5)), 0, 0.075, 0)); g.add(at(box(0.06, 0.03, 0.055, M(0xff9a3d, 0.5)), 0, 0.08, 0)); const sp = makeSparkle(10, 0.12, 0.04); sp.position.y = 0.1; g.add(sp);
+  pickable(g, () => { if (!g.visible) return; g.visible = false; const n = treats.filter(t => !t.visible).length; gain(3, 2, 'Hidden treat! ' + n + ' of ' + TREATS.length + ' found +3'); if (n === TREATS.length) { gain(10, 10, 'You found ALL the hidden treats! +10'); setTimeout(() => treats.forEach(t => t.visible = true), 120000); } }); return g; });
+function aptActivitiesTick(dt, t) {
+  feedCd -= dt; fishCd -= dt; napCd -= dt;
+  // cats doing jobs (eating, chasing yarn)
+  aptCats().forEach(c => { const j = c.job; if (!j) return; if (walkTo(c, j.tx, j.tz, 0.7, dt)) { if (c.cur !== 'idle') c.play('idle', 0.2); if ((j.t -= dt) < 0) { if (j.kind === 'eat') kibble.forEach(k => k.visible = false); catsHome(c); } } });
+  if (yarnRoll) { yarnRoll.t += dt / 1.2; const k = Math.min(1, yarnRoll.t); yarnToy.position.lerpVectors(yarnRoll.from, yarnRoll.to, 1 - (1 - k) * (1 - k)); yarnToy.rotation.x += dt * 9; if (k >= 1) yarnRoll = null; }
+  knock.forEach(k => { if (k.t < 0) return; k.t += dt; if (k.t < 0.7) { const p = Math.min(1, k.t / 0.7); k.m.position.copy(k.home).addScaledVector(k.dir, 0.12 + p * 0.3); k.m.position.y = Math.max(0.05, k.home.y - Math.max(0, p - 0.25) ** 2 * k.home.y * 1.8); k.m.rotation.z = p * 1.6; } if (k.t > 10) { k.t = -1; k.m.position.copy(k.home); k.m.rotation.set(0, 0, 0); } });
+  camera.getWorldPosition(camWorld); const here = inApt(camWorld.x, camWorld.z);
+  if (here && (catKnockT -= dt) < 0) { catKnockT = 45 + Math.random() * 40; const k = knock.filter(k => k.t < 0)[Math.floor(Math.random() * 4)]; const c = aptCats().filter(c => !c.hidden)[Math.floor(Math.random() * 3)]; if (k && c) knockOff(k, c.name); }
+  // cat nap: stand (or sit) on her cat bed for a few seconds
+  const bb = solids[0].bb; const onBed = here && rig.position.y > 0.5 && camWorld.x > bb.min.x - 0.1 && camWorld.x < bb.max.x + 0.1 && camWorld.z > bb.min.z - 0.1 && camWorld.z < bb.max.z + 0.1;
+  if (onBed && napCd <= 0) { napT += dt; if (napT > 3) { napT = 0; napCd = 60; napFx = 4; say('Zzz... Alice takes a cozy cat nap in her cat bed. Zzz'); sfx.purr(); setTimeout(() => { gain(0, 6, 'What a great cat nap! +6 XP'); qAdd('nap'); }, 3500); } } else napT = 0;
+  if (napFx > 0) { napFx -= dt; const k = napFx > 2 ? (4 - napFx) / 2 : napFx / 2; renderer.toneMappingExposure = (world === 'spooky' || nightOn ? 0.42 : 1.05) * (1 - 0.85 * Math.max(0, Math.min(1, k))); if (napFx <= 0) renderer.toneMappingExposure = world === 'spooky' || nightOn ? 0.42 : 1.05; }
+  // fish come up to eat
+  if (fishFeedT > 0) { fishFeedT -= dt; const f = apt.userData.fish; f.forEach((m, i) => { const fl = flakes[i % flakes.length]; if (fl) { m.position.lerp(fl.position, Math.min(1, dt * 2)); } }); flakes.forEach(fl => fl.position.y = Math.max(0.95, fl.position.y - dt * 0.03)); if (fishFeedT <= 0) { flakes.forEach(fl => apt.userData.tank.remove(fl)); flakes.length = 0; } }
+  if (cookT > 0) { cookT -= dt; if (Math.random() < dt * 14) { const s = at(sph(0.025, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 })), 10.22 + (Math.random() - 0.5) * 0.15, 1.0, 4.27); apt.add(s); steam.push(s); } if (Math.random() < dt * 6) SND.noise(0.12, 0.08, 4000, 7000, 'highpass'); if (cookT <= 0) { panFood.visible = true; sfx.ding(); say('Tuna steak is ready! Tap it to eat.'); } }
+  for (let i = steam.length - 1; i >= 0; i--) { const s = steam[i]; s.position.y += dt * 0.4; s.material.opacity -= dt * 0.4; if (s.material.opacity <= 0) { apt.remove(s); steam.splice(i, 1); } }
+}
+
+// ---------- the Theater: a portal in the Box Room that the TV controls ----------
+const THX = -250, THZ = 0;
+const theater = new THREE.Group(); theater.position.set(THX, 0, THZ); theater.visible = false; scene.add(theater);
+const thWallMat = new THREE.MeshStandardMaterial({ color: 0x7a1a2a, roughness: 0.85 }), thFloorMat = new THREE.MeshStandardMaterial({ color: 0x8a1f2f, roughness: 0.95 });
+const thFloor = at(box(20, 0.06, 16, thFloorMat), 0, 0.03, 0); theater.add(thFloor); teleportables.push(thFloor);
+[[0, -8, 20, 0.3], [0, 8, 20, 0.3], [-10, 0, 0.3, 16], [10, 0, 0.3, 16]].forEach(([x, z, w, d]) => { const m = at(box(w, 7, d, thWallMat), x, 3.5, z); theater.add(m); blockers.push(m); });
+const thCeil = at(box(20, 0.2, 16, M(0x1a0a1a, 0.9)), 0, 7, 0); theater.add(thCeil); for (let i = 0; i < 60; i++) theater.add(at(sph(0.04, new THREE.MeshBasicMaterial({ color: 0xfff2c0 })), (Math.random() - 0.5) * 19, 6.88, (Math.random() - 0.5) * 15));
+for (let k = 0; k < 2; k++) theater.add(at(box(20, 0.12, 0.08, GOLD), 0, 1.0 + k * 4.5, -7.82));
+const stage = at(box(14, 0.6, 3.6, M(0x4a2a1a, 0.6)), 0, 0.3, -6.1); theater.add(stage); addSolid(theater, -7, -7.9, 7, -4.3, 0.6, true);
+[-1, 1].forEach(s => { for (let k = 0; k < 6; k++) { const cu = at(cyl(0.22, 0.22, 6.2, M(0xb01a2a, 0.9), 10), s * (5.4 + k * 0.32), 3.7, -7.4); theater.add(cu); } });
+const bigScreen = makeScreen(9, 4.2, 512); bigScreen.position.set(0, 3.9, -7.8); theater.add(bigScreen); screens.push(bigScreen);
+const seatMat = M(0xc01a3a, 0.8);
+for (let r = 0; r < 4; r++) for (let i = -8; i <= 8; i++) { if (Math.abs(i) < 2) continue; const g = new THREE.Group(); g.position.set(i * 0.5, 0, 0.6 + r * 1.5); theater.add(g); g.add(at(box(0.42, 0.08, 0.4, seatMat), 0, 0.24, 0)); g.add(at(box(0.42, 0.3, 0.07, seatMat), 0, 0.38, 0.18)); g.add(at(box(0.05, 0.22, 0.36, M(0x2a1a1a, 0.6)), -0.23, 0.12, 0)); }
+for (let r = 0; r < 4; r++) { addSolid(theater, -4.25, 0.4 + r * 1.5, -0.75, 0.8 + r * 1.5, 0.28, true); addSolid(theater, 0.75, 0.4 + r * 1.5, 4.25, 0.8 + r * 1.5, 0.28, true); }
+const thSign = bubble('Cat Theater', 2.2); thSign.position.set(0, 6.4, -7.6); theater.add(thSign);
+const thLights = [0xff4fa0, 0x4fb6ff, 0xffd23f, 0x5fd36a].map((c, i) => { const l = new THREE.PointLight(c, 0, 14); l.position.set(-6 + i * 4, 5.5, -3); theater.add(l); return l; });
+const thMain = new THREE.PointLight(0xfff0dc, 8, 30); thMain.position.set(0, 6, 2); theater.add(thMain); theater.add(new THREE.HemisphereLight(0xffe0f0, 0x401020, 1.0));
+// popcorn machine and snack bar
+{ const g = new THREE.Group(); g.position.set(8.2, 0, 5.4); theater.add(g); g.add(at(box(0.9, 0.8, 0.7, M(0xd8343a, 0.5)), 0, 0.4, 0)); g.add(at(box(0.86, 0.8, 0.66, new THREE.MeshStandardMaterial({ color: 0xfff4d0, transparent: true, opacity: 0.4, roughness: 0.1 })), 0, 1.2, 0)); g.add(at(box(0.95, 0.15, 0.75, M(0xffd23f, 0.5)), 0, 1.68, 0));
+  for (let i = 0; i < 40; i++) g.add(at(sph(0.035, M(0xfff6dc, 0.9)), (Math.random() - 0.5) * 0.7, 0.85 + Math.random() * 0.25, (Math.random() - 0.5) * 0.5));
+  const sg = bubble('Popcorn!', 0.8); sg.position.set(0, 2.1, 0); g.add(sg); pickable(g, () => { sfx.purr(); SND.noise(0.5, 0.3, 2500, 5000, 'bandpass'); gain(1, 4, 'Crunchy popcorn! +4 XP'); }); }
+{ const g = new THREE.Group(); g.position.set(8.2, 0, 2.6); theater.add(g); g.add(at(box(1.2, 1.0, 0.6, M(0x5b2a86, 0.5)), 0, 0.5, 0)); const sg = bubble('Snacks', 0.7); sg.position.set(0, 1.9, 0); g.add(sg);
+  [['Fish crackers', 0xff9a3d], ['Cat candy', 0xff7eb6], ['Milk soda', 0x7ad3ff]].forEach(([n, c], i) => { const it = at(box(0.2, 0.28, 0.14, M(c, 0.5)), -0.35 + i * 0.35, 1.14, 0); g.add(it); pickable(it, () => { sfx.purr(); gain(1, 3, n + '! Yum! +3 XP'); }); }); }
+// the TV that controls everything
+const consoleTV = new THREE.Group(); consoleTV.position.set(0, 0, -3.3); theater.add(consoleTV);
+consoleTV.add(at(box(1.6, 1.0, 0.7, M(0x6a3a1a, 0.6)), 0, 0.5, 0)); consoleTV.add(at(box(1.5, 1.0, 0.8, M(0x2a2a30, 0.5)), 0, 1.5, 0)); addSolid(theater, -0.8, -3.65, 0.8, -2.95, 2.0, false); const ctvScreen = makeScreen(1.2, 0.75); ctvScreen.position.set(0, 1.5, 0.41); consoleTV.add(ctvScreen); screens.push(ctvScreen);
+[-1, 1].forEach(s => { const ant = at(cyl(0.01, 0.01, 0.6, STEEL, 6), s * 0.3, 2.25, 0); ant.rotation.z = s * 0.5; consoleTV.add(ant); });
+const TH_BTNS = [['Cat Movie', '#ff7eb6', 'movie'], ['Cat Show', '#ffd23f', 'show'], ['Dance Party', '#7ad3ff', 'dance'], ['Change World', '#8be38b', 'world']];
+TH_BTNS.forEach(([label, col, mode], i) => { const b = new THREE.Group(); b.position.set(-1.5 + i * 1.0, 0, -2.2); theater.add(b); b.add(at(cyl(0.05, 0.05, 0.8, M(0x333333, 0.5), 8), 0, 0.4, 0)); const knob = at(cyl(0.22, 0.22, 0.1, M(new THREE.Color(col).getHex(), 0.4), 20), 0, 0.85, 0); knob.rotation.x = Math.PI / 2 - 0.6; b.add(knob);
+  const sg = bubble(label, 0.55); sg.position.set(0, 1.25, 0); b.add(sg); pickable(b, () => setShow(mode)); });
+const thExit = makePortal('Back to Cat Town'); thExit.position.set(0, 1.2, 7.6); thExit.rotation.y = Math.PI; theater.add(thExit);
+pickable(thExit.userData.disc, () => goTo('town'));
+// audience cats in the seats, and show cats for the stage
+const audience = [3, 6, 9, 12].map((bi, i) => { const c = makeCat(BREEDS[bi].g); c.obj.position.set([-3.5, -1.5, 2.5, 4.0][i], 0.28, [0.6, 2.1, 0.6, 3.6][i]); c.obj.rotation.y = Math.PI; theater.add(c.obj); c.play('idle', 0); return c; });
+const showCats = [1, 8, 10].map((bi, i) => { const c = makeCat(BREEDS[bi].g); c.obj.position.set(-6 + i * 0.2, 0.6, -6.0); c.obj.visible = false; theater.add(c.obj); c.name = BREEDS[bi].name; const hit = at(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 1.0), hitMat), 0, 0.35, 0); c.obj.add(hit); pickable(hit, () => pickWinner(c)); return c; });
+const ribbon = new THREE.Group(); ribbon.add(at(cyl(0.12, 0.12, 0.03, GOLD, 20), 0, 0, 0)); ribbon.children[0].rotation.x = Math.PI / 2; ribbon.add(at(box(0.08, 0.2, 0.01, M(0x3d8aff, 0.5)), -0.04, -0.15, 0)); ribbon.add(at(box(0.08, 0.2, 0.01, M(0x3d8aff, 0.5)), 0.04, -0.15, 0)); ribbon.visible = false; theater.add(ribbon);
+const disco = at(sph(0.5, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.15, flatShading: true })), 0, 5.6, -1); disco.geometry = new THREE.IcosahedronGeometry(0.5, 1); disco.visible = false; theater.add(disco);
+const worldFx = new THREE.Group(); theater.add(worldFx);
+const TH = { mode: 'none', t: 0, world: 0, beat: null, step: 0, show: null };
+const WORLDS = [{ n: 'Cat Theater', wall: 0x7a1a2a, floor: 0x8a1f2f, bg: 0x1a0a1a }, { n: 'Sunny Beach', wall: 0x7ad3ff, floor: 0xf2dca0, bg: 0x9fdcff, fx: 'sun' }, { n: 'Outer Space', wall: 0x0a0a2a, floor: 0x2a2a4a, bg: 0x000010, fx: 'stars' }, { n: 'Snow Land', wall: 0xdfeefa, floor: 0xffffff, bg: 0xcfe6ff, fx: 'snow' }, { n: 'Candy Land', wall: 0xffb6e0, floor: 0xfff0f8, bg: 0xffd6f0, fx: 'candy' }];
+function setWorld(i) { const w = WORLDS[i]; TH.world = i; thWallMat.color.setHex(w.wall); thFloorMat.color.setHex(w.floor); thCeil.material = M(w.bg, 0.9); while (worldFx.children.length) worldFx.remove(worldFx.children[0]);
+  if (w.fx === 'sun') { worldFx.add(at(sph(1.0, new THREE.MeshBasicMaterial({ color: 0xffe066 })), 6, 5.8, -7.4)); for (let i = 0; i < 4; i++) { const p = new THREE.Group(); p.position.set(-8.5 + i * 0.4, 0, -6.5 + i * 4); worldFx.add(p); p.add(at(cyl(0.08, 0.12, 3, M(0x8a6a3a, 0.8), 8), 0, 1.5, 0)); for (let k = 0; k < 5; k++) { const l = at(box(1.2, 0.04, 0.3, M(0x3cb371, 0.7)), 0, 3, 0); l.rotation.y = k * 1.25; l.rotation.z = -0.4; worldFx.add(l); l.position.add(p.position); } } }
+  if (w.fx === 'stars' || w.fx === 'snow') { const n = 300, P = new Float32Array(n * 3); for (let i = 0; i < n; i++) P.set([(Math.random() - 0.5) * 19, Math.random() * 6.8, (Math.random() - 0.5) * 15], i * 3); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: w.fx === 'snow' ? 0.08 : 0.05 })); pts.userData.fall = w.fx === 'snow'; worldFx.add(pts);
+    if (w.fx === 'stars') { [[4, 4.5, -6, 0.9, 0xd8a060], [-5, 5, -5, 0.6, 0x6aa0ff]].forEach(([x, y, z, r, c]) => worldFx.add(at(sph(r, M(c, 0.6)), x, y, z))); const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.08, 8, 40), M(0xf0d090, 0.6)); ring.position.set(4, 4.5, -6); ring.rotation.x = 1.2; worldFx.add(ring); } }
+  if (w.fx === 'candy') for (let i = 0; i < 10; i++) { const cc = new THREE.Group(); cc.position.set(-9 + (i % 2) * 18 + (i % 2 ? -0.5 : 0.5), 0, -6 + i * 1.4); worldFx.add(cc); cc.add(at(cyl(0.05, 0.05, 1.6, M(0xffffff, 0.4), 8), 0, 0.8, 0)); const top = at(cyl(0.4, 0.4, 0.1, M([0xff4fa0, 0x7ad3ff, 0xffd23f][i % 3], 0.4), 20), 0, 1.7, 0); top.rotation.x = Math.PI / 2; cc.add(top); }
+  toast('The TV changed the world!', 'Welcome to ' + w.n); }
+function stopBeat() { if (TH.beat) { clearInterval(TH.beat); TH.beat = null; } }
+function setShow(mode) {
+  sfx.ding(); stopBeat(); disco.visible = false; thLights.forEach(l => l.intensity = 0); thMain.intensity = 8; showCats.forEach(c => c.obj.visible = false); ribbon.visible = false; audience.forEach(c => { c.obj.position.y = 0.28; c.play('idle', 0.2); });
+  if (mode === 'world') { setWorld((TH.world + 1) % WORLDS.length); TH.mode = 'world'; ctvScreen.userData.mode = 'rainbow'; bigScreen.userData.mode = 'off'; qAdd('theater'); return; }
+  TH.mode = mode; TH.t = 0; qAdd('theater');
+  if (mode === 'movie') { bigScreen.userData.mode = 'cat'; ctvScreen.userData.mode = 'cat'; thMain.intensity = 1.5; toast('Cat Movie!', 'Grab some popcorn and find a seat'); }
+  if (mode === 'show') { bigScreen.userData.mode = 'show'; ctvScreen.userData.mode = 'show'; TH.show = { i: 0, t: 0, picked: false }; showCats.forEach((c, i) => { c.obj.visible = true; c.obj.position.set(-6.5 - i * 1.4, 0.6, -5.4); c.obj.rotation.y = Math.PI / 2; }); toast('The Cat Show!', 'Watch the cats walk the stage, then tap the winner'); }
+  if (mode === 'dance') { bigScreen.userData.mode = 'dance'; ctvScreen.userData.mode = 'dance'; disco.visible = true; thMain.intensity = 0.8; TH.step = 0; toast('Dance Party!', 'Everybody dance!');
+    TH.beat = setInterval(() => { if (!AC || world !== 'theater') return; const t0 = AC.currentTime, s = TH.step++ % 16, bass = [55, 55, 65.4, 73.4][Math.floor(s / 4)];
+      if (s % 4 === 0) tone(60, t0, 0.15, 'sine', 0.5); if (s % 4 === 2) noise(t0, 0.05, 0.12, 6000); if (s % 2 === 0) tone(bass * 2, t0, 0.18, 'square', 0.06); if (s % 4 === 1 || s % 8 === 6) tone([523, 659, 784, 880][(s / 2 | 0) % 4], t0, 0.12, 'triangle', 0.07); }, 150); }
+}
+function pickWinner(c) { if (TH.mode !== 'show' || !TH.show) return; if (TH.show.picked) { say(c.name + ' says thank you!'); return; } TH.show.picked = true; ribbon.visible = true; c.obj.add(ribbon); ribbon.position.set(0, 0.45, 0.3); sfx.levelup(); gain(5, 6, c.name + ' wins Best in Show! +5 fish');
+  for (let i = 0; i < 30; i++) { const cf = at(box(0.05, 0.05, 0.01, M([0xff4fa0, 0xffd23f, 0x7ad3ff, 0x8be38b][i % 4], 0.5)), (Math.random() - 0.5) * 6, 5 + Math.random() * 2, -5 + Math.random() * 2); cf.userData.conf = true; worldFx.add(cf); } }
+// the Box Room TV: turn it on and a portal to the theater opens
+const brTV = new THREE.Group(); brTV.position.set(24.6, 0, 2.55); brTV.rotation.y = Math.PI; house.add(brTV);
+brTV.add(at(box(0.9, 0.6, 0.5, M(0x6a3a1a, 0.6)), 0, 0.3, 0)); brTV.add(at(box(0.85, 0.6, 0.55, M(0x2a2a30, 0.5)), 0, 0.9, 0)); const brScreen = makeScreen(0.66, 0.44); brScreen.position.set(0, 0.9, 0.28); brTV.add(brScreen); screens.push(brScreen);
+{ const sg = bubble('Tap the TV!', 0.6); sg.position.set(0, 1.45, 0); brTV.add(sg); }
+const thPortal = makePortal('Portal to the Theater'); thPortal.position.set(23.2, 1.2, 2.85); thPortal.rotation.y = Math.PI; thPortal.visible = false; house.add(thPortal);
+pickable(brTV, () => { const on = brScreen.userData.mode === 'off'; brScreen.userData.mode = on ? 'swirl' : 'off'; thPortal.visible = on; sfx.ding(); if (on) { say('Whoa! The TV opened a portal to the Cat Theater!'); SND.noise(0.6, 0.3, 300, 3000); } });
+pickable(thPortal.userData.disc, () => { if (thPortal.visible) goTo('theater'); });
+function enterTheater() { teleportTo(new THREE.Vector3(THX, 0, THZ + 5.8)); setWorld(0); setShow('movie'); toast('The Cat Theater!', 'Use the big buttons by the TV: movie, cat show, dance party, change the world'); }
+function leaveTheater() { stopBeat(); bigScreen.userData.mode = 'off'; ctvScreen.userData.mode = 'off'; thPortal.visible = false; brScreen.userData.mode = 'off'; }
+function theaterTick(dt, t) {
+  camera.getWorldPosition(camWorld);
+  if (world === 'town' && thPortal.visible) { swirl(thPortal, t); const p = thPortal.getWorldPosition(tmpV2); if (portalCool < 0 && Math.hypot(camWorld.x - p.x, camWorld.z - p.z) < 0.55) goTo('theater'); }
+  if (world !== 'theater') return;
+  swirl(thExit, t); const q = thExit.getWorldPosition(tmpV2); if (portalCool < 0 && Math.hypot(camWorld.x - q.x, camWorld.z - q.z) < 0.55) { goTo('town'); return; }
+  audience.forEach(c => c.update(dt)); showCats.forEach(c => c.obj.visible && c.update(dt));
+  worldFx.children.forEach(o => { if (o.userData.fall) { const P = o.geometry.attributes.position; for (let i = 0; i < P.count; i++) { let y = P.getY(i) - dt * 0.8; if (y < 0) y = 6.8; P.setY(i, y); } P.needsUpdate = true; } if (o.userData.conf) { o.position.y -= dt * 1.2; o.rotation.x += dt * 4; if (o.position.y < 0.65) o.position.y = 0.65; } });
+  TH.t += dt;
+  if (TH.mode === 'dance') { disco.rotation.y += dt * 1.5; thLights.forEach((l, i) => { l.intensity = 6 + Math.sin(t * 6 + i * 1.7) * 5; l.position.x = Math.sin(t * 1.3 + i) * 7; }); audience.forEach((c, i) => { c.obj.position.y = 0.28 + Math.abs(Math.sin(t * 7 + i)) * 0.15; if (Math.random() < dt * 0.5) c.play('act-cute', 0.2); }); }
+  if (TH.mode === 'show' && TH.show) { const sh = TH.show; showCats.forEach((c, i) => { const start = i * 2.5, k = (TH.t - start) / 5; if (k < 0) return; if (k < 1) { c.obj.position.x = -6.5 + k * (2.5 + i * 2.5 + 4); c.play('walk'); } else { c.play('idle'); c.obj.rotation.y = 0; } }); }
+}
+
+// ---------- spookier: new jump scares, things that move in the dark, scary sounds, and Spooky Night in town ----------
+Object.assign(SND, {
+  whisper() { if (!AC) return; for (let i = 0; i < 5; i++) setTimeout(() => SND.noise(0.18, 0.18, 2500 + Math.random() * 2500, 1200, 'bandpass'), i * 140); },
+  howl() { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), l = AC.createOscillator(), lg = AC.createGain(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(300, t); o.frequency.linearRampToValueAtTime(620, t + 0.8); o.frequency.linearRampToValueAtTime(420, t + 2.4); l.frequency.value = 6; lg.gain.value = 12; l.connect(lg); lg.connect(o.frequency); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 2.5); o.connect(g); g.connect(master); o.start(t); l.start(t); o.stop(t + 2.6); l.stop(t + 2.6); },
+  creak() { if (!AC) return; const t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(70, t); o.frequency.linearRampToValueAtTime(140, t + 0.9); g.gain.setValueAtTime(0.06, t); g.gain.linearRampToValueAtTime(0, t + 1.0); o.connect(g); g.connect(master); o.start(t); o.stop(t + 1.05); },
+  heart() { if (!AC) return; const t = AC.currentTime; [0, 0.25, 0.9, 1.15, 1.8, 2.05].forEach(d => tone(48, t + d, 0.12, 'sine', 0.5)); },
+  hiss() { SND.noise(0.6, 0.5, 5000, 2500, 'highpass'); },
+  slap() { if (!AC) return; SND.noise(0.12, 0.9, 1800, 400); tone(160, AC.currentTime, 0.12, 'triangle', 0.4); },
+});
+function makeSpider() { const g = new THREE.Group(), m = M(0x111014, 0.6); const b = sph(0.16, m); b.scale.set(1, 0.8, 1.2); g.add(b); g.add(at(sph(0.1, m), 0, 0, 0.2)); [-1, 1].forEach(sx => [0, 1, 2, 3].forEach(k => { const leg = at(cyl(0.012, 0.012, 0.45, m, 5), sx * 0.22, -0.05, -0.15 + k * 0.1); leg.rotation.z = sx * 1.0; g.add(leg); })); [-0.04, 0.04].forEach(x => g.add(at(sph(0.025, new THREE.MeshBasicMaterial({ color: 0xff2020 })), x, 0.04, 0.29))); g.add(at(cyl(0.004, 0.004, 3, M(0xdddddd, 0.5), 4), 0, 1.6, 0)); return g; }
+const live3 = [];
+{ const orig = scare; scare = function (kind) {
+  if (kind !== 'spider' && kind !== 'eyes') return orig(kind);
+  camera.getWorldPosition(camWorld); const f = headForward(), pos = camWorld.clone().addScaledVector(f, 0.6);
+  if (kind === 'spider') { const g = makeSpider(); g.position.copy(pos); g.position.y = camWorld.y + 1.5; g.lookAt(camWorld.x, g.position.y, camWorld.z); scene.add(g); live3.push({ o: g, t: 0, kind, y0: camWorld.y }); SND.hiss(); setTimeout(SND.screech, 200); }
+  if (kind === 'eyes') { const g = new THREE.Group(); for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, r = 1.2 + Math.random() * 0.8; const p = new THREE.Group(); p.position.set(camWorld.x + Math.cos(a) * r, camWorld.y + (Math.random() - 0.4) * 0.8, camWorld.z + Math.sin(a) * r); p.lookAt(camWorld); [-0.05, 0.05].forEach(x => p.add(at(sph(0.025, new THREE.MeshBasicMaterial({ color: i % 3 ? 0xff2a2a : 0xffe030 })), x, 0, 0))); g.add(p); } scene.add(g); live3.push({ o: g, t: 0, kind }); SND.whisper(); SND.heart(); }
+  qAdd('scared'); }; }
+SCARES.push({ p: new THREE.Vector3(HH.x + 2.4, 0, HH.z + 2.2), armed: true, kind: 'spider' }, { p: new THREE.Vector3(HH.x, 0, HH.z - 2.6), armed: true, kind: 'eyes' }, { p: new THREE.Vector3(HH.x - 3.0, 0, HH.z + 2.6), armed: true, kind: 'spider' });
+// shadow creatures with glowing eyes that peek out and dart away (Spooky Land and Spooky Night)
+function makeShadow() { const g = new THREE.Group(); const b = sph(0.35, new THREE.MeshBasicMaterial({ color: 0x050308, transparent: true, opacity: 0.85 })); b.scale.set(1, 1.3, 0.6); b.position.y = 0.45; g.add(b); [-0.1, 0.1].forEach(x => g.add(at(sph(0.04, new THREE.MeshBasicMaterial({ color: 0xffe030 })), x, 0.6, 0.18))); return g; }
+const shadows = [];
+function spawnShadows(parent, cx, cz, r, n) { for (let i = 0; i < n; i++) { const s = makeShadow(); const a = Math.random() * 6.3, d = r * (0.4 + Math.random() * 0.6); s.position.set(cx + Math.cos(a) * d, 0, cz + Math.sin(a) * d); parent.add(s); shadows.push({ o: s, parent, home: s.position.clone(), flee: 0, t: Math.random() * 9 }); } }
+spawnShadows(spooky, 0, 0, 18, 8);
+const nightGroup = new THREE.Group(); nightGroup.visible = false; scene.add(nightGroup); spawnShadows(nightGroup, 0, -6, 16, 7);
+for (let i = 0; i < 6; i++) { const g = ghostCat(); g.scale.setScalar(0.6); g.position.set(-8 + i * 3.2, 1.2, -14 + (i % 2) * 6); g.userData.ghost = i; nightGroup.add(g); }
+let nightOn = false, spookAmbT = 4;
+function shadowTick(dt, t) {
+  camera.getWorldPosition(camWorld);
+  shadows.forEach(s => { if (!s.parent.visible) return; s.t += dt; const w = s.o.getWorldPosition(tmpV2), d = Math.hypot(w.x - camWorld.x, w.z - camWorld.z);
+    if (d < 2.2 && s.flee <= 0) { s.flee = 1.2; SND.whisper(); }
+    if (s.flee > 0) { s.flee -= dt; const dx = w.x - camWorld.x, dz = w.z - camWorld.z, dd = Math.hypot(dx, dz) || 1; s.o.position.x += dx / dd * dt * 4; s.o.position.z += dz / dd * dt * 4; s.o.scale.setScalar(Math.max(0.01, s.flee)); if (s.flee <= 0) { s.o.position.copy(s.home).add(new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6)); s.o.scale.setScalar(1); } }
+    else { s.o.position.y = Math.abs(Math.sin(s.t * 1.5)) * 0.15; s.o.lookAt(camWorld.x, s.o.position.y + (s.parent === spooky ? 0 : 0), camWorld.z); s.o.children.slice(1).forEach(e => e.visible = Math.sin(s.t * 3) > -0.9); } });
+  nightGroup.children.forEach(g => { if (g.userData.ghost == null) return; const i = g.userData.ghost; g.position.x = -8 + i * 3.2 + Math.sin(t * 0.5 + i) * 3; g.position.y = 1.2 + Math.sin(t * 1.3 + i) * 0.4; g.rotation.y = t * 0.6 + i; });
+  for (let i = live3.length - 1; i >= 0; i--) { const l = live3[i]; l.t += dt; const o = l.o;
+    if (l.kind === 'spider') { const k = Math.min(1, l.t * 3); o.position.y = l.y0 + 1.5 - k * 1.45; o.rotation.z = Math.sin(l.t * 12) * 0.2; if (l.t > 2.2) o.position.y += (l.t - 2.2) * 3; if (l.t > 3) { scene.remove(o); live3.splice(i, 1); } }
+    else if (l.kind === 'eyes') { o.children.forEach((p, j) => p.visible = Math.sin(l.t * 7 + j) > -0.6); if (l.t > 2.5) { scene.remove(o); live3.splice(i, 1); } } }
+  // Spooky Night in Cat Town
+  const wantNight = !!S.night && S.scary && world === 'town';
+  if (wantNight !== nightOn) { nightOn = wantNight; nightGroup.visible = nightOn; if (nightOn) { setNight(true); scene.fog = new THREE.FogExp2(0x1a1430, 0.03); renderer.toneMappingExposure = 0.5; } else if (world === 'town') setNight(false); }
+  if ((nightOn || world === 'spooky') && (spookAmbT -= dt) < 0) { spookAmbT = 5 + Math.random() * 7; [SND.howl, SND.creak, SND.whisper, SND.heart][Math.floor(Math.random() * 4)](); }
+}
+
+// ---------- new silly weapons: yarn ball throw and the giant fish slap ----------
+const yarns = [];
+function throwYarn(rc) { const o = rc.ray.origin.clone(), d = rc.ray.direction.clone(); const b = sph(0.07, M([0xff4fa0, 0x7ad3ff, 0xffd23f][yarns.length % 3], 0.9)); b.position.copy(o); scene.add(b); yarns.push({ b, v: d.multiplyScalar(7).add(new THREE.Vector3(0, 1.5, 0)), t: 0 }); SND.noise(0.15, 0.25, 600, 1500); }
+const fishMeshes = swords.map(w => { const f = new THREE.Group(); const body = at(sph(0.14, M(0xff8a1f, 0.5)), 0, 0, -0.45); body.scale.set(0.8, 1, 3.0); f.add(body); const tail = at(cone(0.16, 0.2, M(0xff6a00, 0.5), 3), 0, 0, -0.02); tail.rotation.x = -Math.PI / 2; f.add(tail);
+  [-1, 1].forEach(s => { f.add(at(sph(0.035, M(0xffffff, 0.3)), s * 0.09, 0.05, -0.75)); f.add(at(sph(0.018, M(0x111111, 0.3)), s * 0.11, 0.05, -0.77)); }); f.visible = false; w.sw.add(f); return f; });
+function showMelee() { const fish = S.melee === 'fish'; swords.forEach((w, i) => { w.sw.children.forEach(c => { if (c !== fishMeshes[i]) c.visible = !fish; }); fishMeshes[i].visible = fish; }); }
+showMelee();
+{ const orig = hurtZombie; hurtZombie = function (p, how) { if (how === 'sword' && S.melee === 'fish') SND.slap(); return orig(p, how); }; }
+function yarnTick(dt) { for (let i = yarns.length - 1; i >= 0; i--) { const y = yarns[i]; y.t += dt; y.v.y -= 9.8 * dt; y.b.position.addScaledVector(y.v, dt); y.b.rotation.x += dt * 10;
+  const hitZ = world === 'spooky' ? zombies.find(z => !z.cured && z.rise <= 0 && z.g.getWorldPosition(tmpV2).add(new THREE.Vector3(0, 0.3, 0)).distanceTo(y.b.position) < 0.5) : null;
+  if (hitZ) { qAdd('laserHit'); hurtZombie(hitZ, 'laser'); say('The puppy plays with the yarn ball!'); }
+  if (hitZ || y.b.position.y < 0 || y.t > 3) { scene.remove(y.b); yarns.splice(i, 1); } } }
+
+// ---------- the rainbow potion in the Rainbow Garden: drink it to become a GIANT ----------
+const potion = new THREE.Group(); potion.position.set(-3.4, 0, 1.6); garden.add(potion);
+potion.add(at(cyl(0.3, 0.35, 0.8, M(0xffffff, 0.5), 16), 0, 0.4, 0)); { const bottle = at(sph(0.18, new THREE.MeshStandardMaterial({ color: 0xff7eb6, emissive: 0xb36bff, emissiveIntensity: 0.9, transparent: true, opacity: 0.85 })), 0, 1.0, 0); potion.add(bottle); potion.add(at(cyl(0.05, 0.06, 0.16, new THREE.MeshStandardMaterial({ color: 0x7ad3ff, emissive: 0x4fb6ff, emissiveIntensity: 0.8 }), 10), 0, 1.22, 0)); potion.add(at(cyl(0.06, 0.06, 0.05, M(0x8a5a2a, 0.8), 10), 0, 1.32, 0)); potion.userData.bottle = bottle; }
+{ const sp = makeSparkle(30, 0.4, 0.06); sp.position.y = 1.0; potion.add(sp); const sg = bubble('Rainbow potion: drink me!', 0.8); sg.position.set(0, 1.75, 0); potion.add(sg); }
+pickable(potion, () => { if (R3.giantT > 0) return; if (R3.potionCd > 0) { say('The potion is refilling... ' + Math.ceil(R3.potionCd) + ' seconds'); return; } R3.giantT = 28; R3.potionCd = 60; potion.userData.bottle.visible = false; SND.noise(1.2, 0.4, 200, 4000); sfx.levelup(); toast('RAINBOW POTION!', 'Alice is a GIANT! Bigger than the house!'); qAdd('giant'); });
+const giantSparkle = makeSparkle(80, 2.5, 0.3); giantSparkle.visible = false; scene.add(giantSparkle);
+function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userData.bottle.visible = true;
+  const want = R3.giantT > 0 ? 1 : 0; if (R3.giantT > 0) { R3.giantT -= dt; if (R3.giantT <= 0) { say('The potion wore off. Back to cat size!'); SND.noise(0.8, 0.3, 3000, 300); } }
+  R3.giantK += (want - R3.giantK) * Math.min(1, dt * 1.2); if (!want && R3.giantK < 0.003) R3.giantK = 0;
+  const sc = PS + (6.5 - PS) * R3.giantK; if (Math.abs(sc - rig.scale.x) < 1e-6) return; camera.getWorldPosition(camWorld); const ratio = sc / rig.scale.x; rig.position.x = camWorld.x - (camWorld.x - rig.position.x) * ratio; rig.position.z = camWorld.z - (camWorld.z - rig.position.z) * ratio; rig.scale.setScalar(sc); if (R3.giantK > 0.02) rig.position.y = 0;
+  giantSparkle.visible = R3.giantK > 0.05 && R3.giantK < 0.95; if (giantSparkle.visible) { giantSparkle.position.copy(camWorld); giantSparkle.rotation.y += dt; } }
+{ const origKO = keepOut; keepOut = function () { if (R3.giantK > 0.02) return; return origKO(); }; const origMove = moveWithCollision; moveWithCollision = function (dx, dz) { const k = rig.scale.x / PS; return origMove(dx * k, dz * k); }; }
+
+// ---------- Go places: the theater, Alice's room at Dad's, and Spooky Night ----------
+{ const orig = travelSpots; travelSpots = function () { const L = orig(), i = L.findIndex(s => s[0] === "Dad's Apartment");
+  L.splice(i + 1, 0, ["Alice's Room", '#ffd6f0', () => [aptW(12.0, 6.7), Math.PI / 2]]); L.push(['Cat Theater', '#ff7eb6', 'theater']);
+  if (S.scary) L.push([S.night ? 'Spooky Night: ON' : 'Spooky Night: off', '#c8a8ff', () => { S.night = !S.night; save(); toast(S.night ? 'Spooky Night!' : 'Good morning, Cat Town!', S.night ? 'Something is moving in the dark...' : ''); }, 'act']); return L; }; }
+{ const orig = travelTo; travelTo = function (sp) { if (sp[3] === 'act') { menu.visible = false; mode = 'play'; sp[2](); return; } return orig(sp); }; }
+
+function round3Tick(dt, t) {
+  R3.hintCd -= dt;
+  solidTick(); climbHelpTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
+}
+window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
 
 // ---------- desktop controls ----------
 const keys = {}; let yaw = 0, pitch = -0.1, drag = null, mouse = new THREE.Vector2();
@@ -2342,7 +2701,7 @@ renderer.setAnimationLoop(() => {
     // glide forward from paw steps, slowing down like padding to a stop
     if (walkVel.lengthSq() > 1e-4) { moveWithCollision(walkVel.x * dt, walkVel.z * dt); walkVel.multiplyScalar(Math.exp(-2.2 * dt)); if (walkVel.length() > 2.2) walkVel.setLength(2.2); }
   }
-  keepOut(); supportTick(dt); gardenTick(dt, t); aptTick(dt, t); spookyTick(dt, t); questTick(dt); expansionTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
+  keepOut(); supportTick(dt); gardenTick(dt, t); aptTick(dt, t); round3Tick(dt, t); spookyTick(dt, t); questTick(dt); expansionTick(dt, t); wearTick(dt, t, walkVel.length() > 0.2 || (!inXR && (keys.KeyW || keys.KeyS))); jungleTick(dt, t);
 
   // world animation
   fishCoins.forEach((f, i) => { f.obj.rotation.y += dt * 1.5; f.obj.position.y = 0.4 + Math.sin(t * 2 + i) * 0.08; });
