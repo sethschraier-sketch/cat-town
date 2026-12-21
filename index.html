@@ -1445,7 +1445,7 @@ function drawMenu() {
      ['Stickers', '#9fe0ff', () => { page = 'stickers'; drawMenu(); }],
      [camOn ? 'Camera off' : 'Camera', '#ffd23f', () => setCamera(!camOn)],
      ['Close', '#ffffff', () => { menu.visible = false; mode = 'play'; }]],
-    [['Breed Book', '#ffd23f', () => { page = 'book'; drawMenu(); }], [WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
+    [['Breed Book', '#ffd23f', () => { page = 'book'; drawMenu(); }], ['Friends', '#8be38b', () => { page = 'friends'; drawMenu(); }], [WALKS[S.walk], '#8be38b', () => { S.walk = S.walk === 'paws' ? 'both' : S.walk === 'both' ? 'stick' : 'paws'; save(); drawMenu(); }],
      ['Game music ' + (S.music ? 'on' : 'off'), '#ffffff', () => { S.music = !S.music; setGameMusic(); save(); drawMenu(); }], ['Dress up', '#ff7eb6', () => { page = 'closet'; drawMenu(); }],
      [TURNS[S.turn] || TURNS.steer, '#c8a8ff', () => { S.turn = S.turn === 'steer' ? 'smooth' : S.turn === 'smooth' ? 'snap' : 'steer'; save(); drawMenu(); }],
      [GFX[S.gfx].label, '#7ad3ff', () => { setGfx(S.gfx === 'sharp' ? 'balanced' : S.gfx === 'balanced' ? 'fast' : 'sharp'); drawMenu(); }]],
@@ -2710,7 +2710,7 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  xmasTick(dt, t); photoTick(dt); fishTick(dt, t); blocksTick(); mysteryTick(dt, t); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  xmasTick(dt, t); photoTick(dt); fishTick(dt, t); blocksTick(); mysteryTick(dt, t); mpTick(dt); solidTick(); climbHelpTick(dt); climbTick(dt); gfxTick(dt); parkTick(dt); kitPlayTick(dt, performance.now() / 1000); petsTick(dt); tutTick(dt); autoSaveTick(dt); zoneTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
@@ -3847,6 +3847,141 @@ function mysteryTick(dt, t) {
 }
 window.__myst = { start: () => { mystCool = 0; startMystery(); return myst && { thief: myst.thief, clues: myst.clues.length, at: myst.cats.map(s => [s.name, +s.c.obj.position.x.toFixed(1), +s.c.obj.position.z.toFixed(1)]) }; },
   clueAll: () => { while (myst && myst.clues.length) findClue(myst.clues[0]); return myst && myst.cleared; }, accuse: i => { if (myst) accuse(myst.cats[i]); return S.myst; }, thief: () => myst && myst.thief };
+
+// ---------- Play with friends: private rooms with a 6-digit code. No chat, no voice: emotes only ----------
+const MP_NAMES = ['Alice', 'Luna', 'Milo', 'Coco', 'Ziggy', 'Pumpkin', 'Mochi', 'Pepper', 'Sunny', 'Willow', 'Biscuit', 'Shadow', 'Daisy', 'Ginger', 'Pickles', 'Nova'];
+const MP_LOOKS = [['Calico', 11], ['Orange Tabby', 7], ['Black Cat', 9], ['Siamese', 10], ['Maine Coon', 0], ['Ragdoll', 20], ['Silver Tabby', 13], ['Russian Blue', 19]];
+const EMOTES = [['Hi!', 0xffd23f], ['Meow!', 0xff9ec4], ['Yay!', 0x8be38b], ['Dance!', 0xb388ff], ['Follow me!', 0x7ad3ff], ['Love you!', 0xff6b8b], ['Race you!', 0xffb347], ['Look here!', 0xffffff]];
+if (S.mpName === undefined) S.mpName = 0; if (S.mpLook === undefined) S.mpLook = 0;
+const MP = { peer: null, conns: [], host: false, code: '', status: 'off', msg: '', others: new Map(), sendT: 0, keypad: '', applying: false };
+function loadPeer() { return new Promise((res, rej) => { if (window.Peer) return res(); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = res; s.onerror = () => rej(new Error('load')); document.head.appendChild(s); }); }
+function peerOpts() { const q = new URLSearchParams(location.search).get('peerhost'); if (!q) return { debug: 0 }; const [host, port] = q.split(':'); return { host, port: +port, path: '/', secure: false, debug: 0 }; }
+const roomId = c => 'cat-super-ultra-fun-town-' + c;
+function mpRedraw() { if (menu.visible && page === 'friends') drawMenu(); }
+function mpStatus(st, msg) { MP.status = st; MP.msg = msg || ''; mpRedraw(); }
+function mpSend(m, except) { for (const c of MP.conns) if (c.open && c !== except) { try { c.send(m); } catch (e) {} } }
+function myState() { camera.getWorldPosition(camWorld); camera.getWorldDirection(tmpV); return { t: 'st', id: MP.peer && MP.peer.id, n: MP_NAMES[S.mpName], l: S.mpLook, x: +camWorld.x.toFixed(2), z: +camWorld.z.toFixed(2), y: +Math.max(0, camWorld.y - 0.62).toFixed(2), r: +Math.atan2(tmpV.x, tmpV.z).toFixed(2), w: world, h: (S.wear.on || []).find(id => ['crown', 'witch', 'bunny', 'party', 'santa', 'elf', 'antlers'].includes(id)) || '' }; }
+async function mpStart(host, code) {
+  mpLeave(true); mpStatus('connecting', host ? 'Making your room...' : 'Looking for room ' + code + '...');
+  try { await loadPeer(); } catch (e) { mpStatus('off', 'Could not load the friends system. Check the internet connection.'); return; }
+  MP.host = host; MP.code = code;
+  const peer = host ? new window.Peer(roomId(code), peerOpts()) : new window.Peer(undefined, peerOpts()); MP.peer = peer;
+  peer.on('open', () => {
+    if (host) { mpStatus('on', 'Your room is open! Tell your friend the code.'); return; }
+    const c = peer.connect(roomId(code), { reliable: true }); setupConn(c);
+    setTimeout(() => { if (MP.status === 'connecting') mpStatus('off', 'No room with code ' + code + '. Check the numbers and try again.'); }, 9000);
+  });
+  peer.on('connection', c => { if (!MP.host || MP.conns.length >= 3) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; } setupConn(c); });
+  peer.on('error', e => { const t = e.type || '';
+    if (t === 'unavailable-id' && host) { mpStart(true, String(100000 + Math.floor(Math.random() * 900000))); return; } // that code is taken, pick another
+    if (t === 'peer-unavailable') mpStatus('off', 'No room with code ' + code + '. Check the numbers and try again.');
+    else if (MP.status !== 'on') mpStatus('off', 'Could not connect (' + t + '). Try again in a minute.'); });
+  peer.on('disconnected', () => { if (MP.status === 'on') try { peer.reconnect(); } catch (e) {} });
+}
+function setupConn(c) {
+  c.on('open', () => { MP.conns.push(c);
+    if (MP.host) { c.send({ t: 'hello', blocks: S.blocks }); sfx.levelup(); toast('A friend joined your room!', 'Wave hi with the emote buttons!'); mpStatus('on', 'Friends in your room: ' + MP.conns.length); }
+    else { mpStatus('on', 'You joined room ' + MP.code + '!'); sfx.levelup(); }
+    c.send(myState()); });
+  c.on('data', m => onMsg(m, c));
+  c.on('close', () => { MP.conns = MP.conns.filter(x => x !== c); for (const [id, o] of MP.others) if (o.conn === c) dropOther(id);
+    if (!MP.host && MP.status === 'on') { mpStatus('off', 'The room closed.'); restoreBlocks(); } else if (MP.host && MP.status === 'on') mpStatus('on', MP.conns.length ? 'Friends in your room: ' + MP.conns.length : 'Your room is open! Tell your friend the code.'); else mpRedraw(); });
+}
+function onMsg(m, c) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'full') { mpStatus('off', 'That room is full (4 cats max).'); return; }
+  if (m.t === 'hello' && !MP.host) { // build together: show the host's Block Yard while in the room
+    if (!S.blocksMine) S.blocksMine = S.blocks; setBlocks(Array.isArray(m.blocks) ? m.blocks.slice(0, 800) : []); return; }
+  if (m.t === 'st' && typeof m.id === 'string') { const o = getOther(m.id, m, c); o.s = m; o.seen = performance.now(); }
+  if (m.t === 'em' && typeof m.e === 'number') { const o = MP.others.get(m.id); if (o) showEmote(o, m.e); }
+  if (m.t === 'blk' && Array.isArray(m.b) && m.b.length === 4) remoteBlock(m.op, m.b.map(v => v | 0));
+  if (m.t === 'bye') dropOther(m.id);
+  if (MP.host && m.t !== 'hello') mpSend(m, c); // the host passes everything along to the other friends
+}
+// friends' cats
+const mpGroup = new THREE.Group(); scene.add(mpGroup);
+function getOther(id, s, conn) {
+  let o = MP.others.get(id); const look = Math.max(0, Math.min(MP_LOOKS.length - 1, s.l | 0)), name = MP_NAMES[MP_NAMES.indexOf(s.n) >= 0 ? MP_NAMES.indexOf(s.n) : 1];
+  if (o && (o.look !== look || o.name !== name)) { dropOther(id); o = null; }
+  if (o) return o;
+  const c = makeCat(MP_LOOKS[look][1]); c.obj.position.set(s.x, s.y || 0.06, s.z); mpGroup.add(c.obj); c.play('idle', 0);
+  const tag = bubble(name + ' (friend)', 0.6); tag.position.y = 0.9; c.obj.add(tag);
+  o = { c, tag, name, look, conn, s, hatId: '', hat: null, em: null, emT: 0, dance: 0 }; MP.others.set(id, o);
+  toast(name + ' is here!', 'Your friend joined Cat Town'); return o;
+}
+function dropOther(id) { const o = MP.others.get(id); if (!o) return; mpGroup.remove(o.c.obj); MP.others.delete(id); mpRedraw(); }
+function showEmote(o, e) { const E = EMOTES[e]; if (!E) return; if (o.em) o.c.obj.remove(o.em); o.em = bubble(o.name + ': ' + E[0], 0.7); o.em.position.y = 1.2; o.c.obj.add(o.em); o.emT = 3.5; o.dance = e === 3 ? 3 : 0;
+  sfx.meow(1.1 + Math.random() * 0.4); if (e !== 3) { o.c.play('act-cute'); o.c.busy = 1.5; } }
+function sendEmote(e) { if (MP.status !== 'on') { say('Join or host a room first!'); return; } mpSend({ t: 'em', id: MP.peer.id, e }); sfx.meow(1.3); say('You: ' + EMOTES[e][0]); }
+// Block Yard sharing
+function setBlocks(list) { MP.applying = true; S.blocks = list; blockMap.clear(); S.blocks.forEach(b => blockMap.set(cellKey(b[0], b[1], b[2]), b)); rebuildBlocks(); MP.applying = false; }
+function restoreBlocks() { if (S.blocksMine) { setBlocks(S.blocksMine); delete S.blocksMine; save(); } }
+function remoteBlock(op, b) { MP.applying = true; const k = cellKey(b[0], b[1], b[2]);
+  if (op === 'add' && !blockMap.has(k) && b[3] >= 0 && b[3] < BLOCKS.length && b[0] >= 0 && b[0] < BN && b[2] >= 0 && b[2] < BN && b[1] >= 0 && b[1] < BH && S.blocks.length < 800) { S.blocks.push(b); blockMap.set(k, b); rebuildBlocks(); }
+  if (op === 'rm' && blockMap.has(k)) { const x = blockMap.get(k); S.blocks.splice(S.blocks.indexOf(x), 1); blockMap.delete(k); rebuildBlocks(); }
+  MP.applying = false; }
+{ const pb = placeBlock; placeBlock = function (x, y, z, t) { const ok = pb(x, y, z, t); if (ok && !MP.applying && MP.status === 'on') mpSend({ t: 'blk', op: 'add', b: [x, y, z, t] }); return ok; };
+  const rb = removeBlock; removeBlock = function (b) { const k = [b[0], b[1], b[2], b[3]]; rb(b); if (!MP.applying && MP.status === 'on') mpSend({ t: 'blk', op: 'rm', b: k }); }; }
+function mpLeave(quiet) {
+  if (MP.peer) { try { mpSend({ t: 'bye', id: MP.peer.id }); } catch (e) {} setTimeout(((p) => () => { try { p.destroy(); } catch (e) {} })(MP.peer), 200); }
+  MP.peer = null; MP.conns = []; for (const id of [...MP.others.keys()]) dropOther(id); restoreBlocks();
+  if (!quiet) mpStatus('off', 'You left the room.'); else MP.status = 'off';
+}
+window.addEventListener('pagehide', () => { if (MP.peer) mpLeave(true); });
+const _mpTo = new THREE.Vector3();
+function mpTick(dt) {
+  if (MP.status !== 'on') return;
+  MP.sendT -= dt; if (MP.sendT <= 0 && MP.peer) { MP.sendT = 0.1; mpSend(myState()); }
+  const now = performance.now();
+  for (const [id, o] of MP.others) {
+    if (now - o.seen > 8000) { dropOther(id); continue; }
+    const s = o.s, ob = o.c.obj; ob.visible = s.w === world; if (!ob.visible) continue;
+    _mpTo.set(s.x, s.y + 0.06, s.z); const d = ob.position.distanceTo(_mpTo);
+    if (d > 6) ob.position.copy(_mpTo); else ob.position.lerp(_mpTo, Math.min(1, dt * 8));
+    const moving = d > 0.05; if (!o.c.busy || o.c.busy <= 0) { if (moving && o.c.cur !== 'walk') o.c.play('walk'); if (!moving && o.c.cur === 'walk') o.c.play('idle'); } else o.c.busy -= dt;
+    let r = s.r; if (o.dance > 0) { o.dance -= dt; r += o.dance * 6; ob.position.y += Math.abs(Math.sin(o.dance * 8)) * 0.12; }
+    ob.rotation.y += (Math.atan2(Math.sin(r - ob.rotation.y), Math.cos(r - ob.rotation.y))) * Math.min(1, dt * 10);
+    o.c.update(dt); camera.getWorldPosition(camWorld); o.tag.lookAt(camWorld); if (o.em) { o.em.lookAt(camWorld); o.emT -= dt; if (o.emT <= 0) { o.c.obj.remove(o.em); o.em = null; } }
+    if (o.hatId !== s.h) { o.hatId = s.h; if (o.hat) o.hat.removeFromParent(); o.hat = null;
+      if (s.h && ['crown', 'witch', 'bunny', 'party', 'santa', 'elf', 'antlers'].includes(s.h)) { ob.updateMatrixWorld(true); const hp = o.c.head.getWorldPosition(new THREE.Vector3()), H = 0.62;
+        o.hat = s.h === 'crown' ? makeCrown(0.05) : makeHat(s.h, 0.05); attachToNearestBone(o.c.inner, o.hat, hp.add(new THREE.Vector3(0, 0.06, 0))); } }
+  }
+}
+// the Friends page
+function drawFriends() {
+  const ctx = menu.userData.ctx; ctx.clearRect(0, 0, 1300, 980); menuButtons = [];
+  roundRect(ctx, 0, 0, 1300, 980, 60, 'rgba(30,90,110,0.96)'); ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#fff'; ctx.font = `700 60px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText('Play with friends', 50, 66);
+  ctx.font = `500 30px ${FONT}`; ctx.fillStyle = '#d8f4ff'; ctx.fillText('Private room with a secret code. No chat and no voice, just emotes!', 50, 124);
+  const btn = (t, x, y, w, h, c, fn, fs = 40) => { roundRect(ctx, x, y, w, h, Math.min(h / 2, 40), c); ctx.fillStyle = '#123a48'; ctx.textAlign = 'center'; let f = fs; ctx.font = `700 ${f}px ${FONT}`; while (ctx.measureText(t).width > w - 20 && f > 20) { f -= 2; ctx.font = `700 ${f}px ${FONT}`; } ctx.fillText(t, x + w / 2, y + h / 2 + 2); menuButtons.push({ x, y, w, h, fn }); };
+  btn('My name: ' + MP_NAMES[S.mpName], 40, 160, 600, 90, '#ffffff', () => { S.mpName = (S.mpName + 1) % MP_NAMES.length; save(); drawMenu(); }, 38);
+  btn('My cat: ' + MP_LOOKS[S.mpLook][0], 660, 160, 600, 90, '#ffffff', () => { S.mpLook = (S.mpLook + 1) % MP_LOOKS.length; save(); drawMenu(); }, 38);
+  if (MP.status === 'on') {
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd23f'; ctx.font = `700 54px ${FONT}`; ctx.fillText('Room code: ' + MP.code, 50, 300);
+    ctx.font = `500 32px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText((MP.host ? 'You are the host. ' : '') + 'Cats here: ' + [MP_NAMES[S.mpName] + ' (you)', ...[...MP.others.values()].map(o => o.name)].join(', '), 50, 356);
+    EMOTES.forEach(([t, c], i) => btn(t, 40 + (i % 4) * 307, 400 + Math.floor(i / 4) * 120, 292, 104, '#' + c.toString(16).padStart(6, '0'), () => sendEmote(i)));
+    btn('Leave room', 40, 660, 600, 96, '#ff8a8a', () => mpLeave(false));
+  } else if (page === 'friends' && MP.keypadOn) {
+    ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = `700 50px ${FONT}`; ctx.fillText('Code: ' + (MP.keypad + '______').slice(0, 6).split('').join(' '), 50, 300);
+    for (let d = 0; d < 10; d++) btn(String(d), 40 + (d % 5) * 140, 350 + Math.floor(d / 5) * 120, 124, 104, '#ffffff', () => { if (MP.keypad.length < 6) MP.keypad += d; drawMenu(); }, 52);
+    btn('Delete', 760, 350, 240, 104, '#ffd23f', () => { MP.keypad = MP.keypad.slice(0, -1); drawMenu(); });
+    btn('Join!', 1020, 350, 240, 224, MP.keypad.length === 6 ? '#8be38b' : '#9ab', () => { if (MP.keypad.length !== 6) { sfx.nope(); return; } MP.keypadOn = false; mpStart(false, MP.keypad); });
+    btn('Cancel', 760, 470, 240, 104, '#ff8a8a', () => { MP.keypadOn = false; drawMenu(); });
+  } else {
+    btn('Host a room', 40, 290, 600, 140, '#8be38b', () => mpStart(true, String(100000 + Math.floor(Math.random() * 900000))), 50);
+    btn('Join a room', 660, 290, 600, 140, '#7ad3ff', () => { MP.keypadOn = true; MP.keypad = ''; drawMenu(); }, 50);
+    ctx.fillStyle = '#d8f4ff'; ctx.font = `500 30px ${FONT}`; ctx.textAlign = 'left';
+    ['Host: you get a 6-number code. Tell it to your friend out loud.', 'Join: type your friend\'s code. Up to 4 cats in a room.', 'Friends see your cat, your hat and your emotes, and you build the Block Yard together.']
+      .forEach((l, i) => ctx.fillText(l, 50, 480 + i * 46));
+  }
+  if (MP.msg) { ctx.textAlign = 'center'; ctx.fillStyle = MP.status === 'off' ? '#ffd0d0' : '#ffffff'; ctx.font = `700 34px ${FONT}`; ctx.fillText(MP.status === 'connecting' ? MP.msg : MP.msg, 650, 800); }
+  btn('Back', 40, 860, 598, 92, '#ffffff', () => { page = 'build'; drawMenu(); }); btn('Close', 662, 860, 598, 92, '#ff7eb6', () => { menu.visible = false; mode = 'play'; });
+  menu.userData.tex.needsUpdate = true;
+}
+{ const orig = drawMenu; drawMenu = function () { if (page === 'friends') return drawFriends(); return orig(); }; }
+window.__mp = { host: () => mpStart(true, String(100000 + Math.floor(Math.random() * 900000))), join: c => mpStart(false, String(c)), st: () => ({ status: MP.status, msg: MP.msg, code: MP.code, others: [...MP.others.values()].map(o => [o.name, +o.c.obj.position.x.toFixed(1), +o.c.obj.position.z.toFixed(1), o.hatId]), blocks: S.blocks.length }),
+  emote: i => sendEmote(i), leave: () => mpLeave(false), open: () => openPage('friends'), keypad: () => { MP.keypadOn = true; drawMenu(); } };
+
 
 
 
