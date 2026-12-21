@@ -44,7 +44,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:Fr
   <label style="font:600 18px Fredoka,sans-serif;color:#3a1d55;display:flex;gap:8px;align-items:center"><input type="checkbox" id="scaryChk" style="width:22px;height:22px"> Scary stuff (Spooky Land with jump scares)</label>
   <button id="reset" class="alt">Start over</button>
 </div>
-<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce; hold it left or right to turn smoothly. Walking with the left stick on a diagonal turns her to face that way. Menu &gt; Go places zooms to Dad's Apartment, the Cat House, the Cat Theater, the garden and more. Walk onto beds and sofas to hop up. Turn on the TV in the Box Room for a portal to the Cat Theater. Drink the rainbow potion in the Rainbow Garden to become a giant. In Spooky Land, B switches laser, water and yarn ball; Y swaps the sword for a giant fish. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it. Pounce up onto Cat Highway shelves, cat trees and the treehouse. The portal in the Box Room goes to the jungle. The green gate goes to Spooky Land: left paw is a sword, right trigger is a laser, B switches to a water squirter.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
+<div id="help"><b>On the Quest:</b> tap Enter VR. <b>Walk like a cat:</b> pat the floor with your paws, one after the other. Point a paw and pull the trigger to do things. Right stick forward to pounce; hold it left or right to turn smoothly. Walking with the left stick on a diagonal turns her to face that way. Menu &gt; Go places zooms to Dad's Apartment, the Cat House, the Cat Theater, the garden and more. Walk onto beds and sofas to hop up. Pounce at a wall (aim the blue ring on it) to grab on, then pat your paws or push the left stick up to climb; pull the right stick back to let go. Crawl under Dad's bed! On a computer: F grabs the wall you're looking at, C crouches. Turn on the TV in the Box Room for a portal to the Cat Theater. Drink the rainbow potion in the Rainbow Garden to become a giant. In Spooky Land, B switches laser, water and yarn ball; Y swaps the sword for a giant fish. Grip or A/X opens the build menu. The jukebox in the Cat House plays music.<br>Point at a kitten in the Kitten Nursery to feed and train it. Pounce up onto Cat Highway shelves, cat trees and the treehouse. The portal in the Box Room goes to the jungle. The green gate goes to Spooky Land: left paw is a sword, right trigger is a laser, B switches to a water squirter.<br><b>On a computer:</b> WASD walk, drag to look, click to do things, B for build menu.</div>
 <canvas id="hudDesk" width="512" height="200"></canvas>
 <div id="ytbox" style="position:fixed;right:12px;top:12px;width:240px;height:200px;z-index:3;border-radius:12px;overflow:hidden;background:#000;display:none"><div id="yt"></div></div>
 
@@ -850,8 +850,13 @@ const catTreeTop = new THREE.Vector3(0.62, 1.95, 4.55);
   [0.55, 1.05, 1.5, 1.92].forEach((y, i) => { const sh = at(new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), carpet), (i % 2 - 0.5) * 0.12, y, 0); sh.scale.y = 0.35; sh.rotation.x = Math.PI; ct.add(sh); const lp = at(box(0.5, 0.04, 0.5, carpet), (i % 2 - 0.5) * 0.12, y - 0.09, 0); lp.userData.climb = true; ct.add(lp); });
   apt.updateMatrixWorld(true); ct.traverse(o => { if (o.userData.climb) climbables.push(o); }); }
 // --- Dad's bedroom on the Riverside Drive corner: zebra blinds, gray quatrefoil bed, navy pillows, nightstands, dresser, leaning mirror, closet with bifold doors ---
-{ const bed = new THREE.Group(); bed.position.set(2.9, 0, 2.95); apt.add(bed); bed.add(at(box(1.6, 0.35, 2.0, black), 0, 0.18, 0)); bed.add(at(box(1.55, 0.2, 1.95, M(0xf2f2f0, 0.9)), 0, 0.45, 0));
-  bed.add(at(box(1.66, 0.14, 1.6, new THREE.MeshStandardMaterial({ map: quatrefoil('#5c5e64', '#f2f2f2'), roughness: 0.9 })), 0, 0.6, -0.15)); [-0.38, 0.38].forEach(x => bed.add(at(box(0.6, 0.15, 0.32, M(0x1c2a5a, 0.9)), x, 0.62, 0.78))); bed.add(at(box(1.6, 0.8, 0.06, black), 0, 0.6, 1.0)); }
+// Dad's bed stands up on legs with a crawl space underneath, just big enough for a cat to crawl under
+const DAD_BED_GAP = 0.42;
+{ const G = DAD_BED_GAP, bed = new THREE.Group(); bed.position.set(2.9, 0, 2.95); apt.add(bed); bed.add(at(box(1.6, 0.1, 2.0, black), 0, G + 0.05, 0)); bed.add(at(box(1.55, 0.2, 1.95, M(0xf2f2f0, 0.9)), 0, G + 0.2, 0));
+  [[-0.74, -0.94], [0.74, -0.94], [-0.74, 0.94], [0.74, 0.94]].forEach(([x, z]) => bed.add(at(box(0.08, G, 0.08, black), x, G / 2, z)));
+  bed.add(at(box(1.66, 0.14, 1.6, new THREE.MeshStandardMaterial({ map: quatrefoil('#5c5e64', '#f2f2f2'), roughness: 0.9 })), 0, G + 0.35, -0.15)); [-0.38, 0.38].forEach(x => bed.add(at(box(0.6, 0.15, 0.32, M(0x1c2a5a, 0.9)), x, G + 0.37, 0.78))); bed.add(at(box(1.6, 0.75, 0.06, black), 0, G + 0.37, 1.0));
+  const shade = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false })); shade.rotation.x = -Math.PI / 2; shade.position.y = 0.05; bed.add(shade);
+  const sock = at(box(0.22, 0.04, 0.09, M(0xff7eb6, 0.9)), -0.35, 0.07, 0.3); sock.rotation.y = 0.6; bed.add(sock); bed.add(at(sph(0.07, M(0xd8d8dc, 1)), 0.45, 0.1, -0.4)); }
 [1.7, 4.1].forEach(x => { A2(box(0.5, 0.6, 0.4, M(0x8a3a22, 0.6)), x, 0.3, 3.72); A2(cyl(0.12, 0.15, 0.32, M(0xf2ead8, 0.6), 16), x, 0.8, 3.72); });
 A2(box(1.1, 0.9, 0.5, M(0x8a5a2a, 0.6)), 2.6, 0.45, 0.5);
 { const mir = A2(box(0.5, 1.6, 0.04, black), 4.2, 0.8, 0.32); mir.rotation.x = -0.1; A2(box(0.42, 1.5, 0.01, new THREE.MeshStandardMaterial({ color: 0xcfe0ee, metalness: 1, roughness: 0.06 })), 4.2, 0.8, 0.35).rotation.x = -0.1; }
@@ -1567,6 +1572,7 @@ function teleportTo(p, up) { camera.getWorldPosition(camWorld); rig.position.x +
 // standing on shelves and platforms: walk off the edge and Alice drops down, landing on her feet
 let fallV = 0; const downRay = new THREE.Raycaster(); downRay.ray.direction.set(0, -1, 0);
 function supportTick(dt) {
+  if (climb) return;
   if (rig.position.y <= 0.0005) { rig.position.y = 0; return; }
   camera.getWorldPosition(camWorld); downRay.ray.origin.set(camWorld.x, rig.position.y + 0.25, camWorld.z); downRay.far = rig.position.y + 0.3;
   const h = downRay.intersectObjects(climbables, false)[0], sup = h ? h.point.y : 0;
@@ -2270,9 +2276,10 @@ function addTop(parent, x0, z0, x1, z1, h) { const m = new THREE.Mesh(new THREE.
  [2.0, 4.06, 4.6, 5.0, 0.47, true], [4.0, 4.06, 4.9, 5.97, 0.47, true], [2.95, 5.55, 3.85, 6.45, 0.43, true], [2.65, 7.67, 4.15, 8.08, 0.76], [6.32, 4.15, 7.02, 5.65, 0.77], [5.0, 4.8, 5.8, 5.6, 0.5, true], // living room
  [7.67, 5.66, 8.53, 5.98, 2.0], [8.1, 2.6, 8.85, 3.4, 1.8], [8.1, 3.42, 8.73, 5.58, 0.9], [9.94, 3.35, 10.56, 5.6, 0.9], // bookshelf, kitchen
  [7.25, 0.3, 7.75, 0.7, 0.85], [8.65, 1.55, 9.45, 1.95, 0.52, true], // bathroom
- [2.1, 1.95, 3.7, 3.98, 0.62, true], [1.45, 3.52, 1.95, 3.92, 0.6, true], [3.85, 3.52, 4.35, 3.92, 0.6, true], [2.05, 0.25, 3.15, 0.75, 0.9], [3.35, 0.25, 3.75, 0.6, 1.9]] // Dad's room
+ [1.45, 3.52, 1.95, 3.92, 0.6, true], [3.85, 3.52, 4.35, 3.92, 0.6, true], [2.05, 0.25, 3.15, 0.75, 0.9], [3.35, 0.25, 3.75, 0.6, 1.9]] // Dad's room
   .forEach(([a, b, c, d, h, st]) => addSolid(apt, a, b, c, d, h, !!st));
 addTop(apt, 1.05, 6.2, 1.85, 7.5, 0.79); // dining table: walk under it, or pounce on top
+const dadBedSolid = addSolid(apt, 2.1, 1.95, 3.7, 3.98, DAD_BED_GAP + 0.45, false, DAD_BED_GAP); // pounce on top, or crawl under
 // her closet door (closed until she opens it) and the secret hideout behind it
 const closetSolid = addSolid(apt, 13.1, 5.8, 13.22, 6.65, 2.0, false);
 const R3 = { hints: {}, hintCd: 0, giantK: 0, giantT: 0, potionCd: 0 };
@@ -2284,6 +2291,8 @@ function solidTick() {
   camera.getWorldPosition(camWorld); const ry = rig.position.y, Rr = 0.17;
   for (const s of solids) { if (!s.on) continue; const b = s.bb; if (b.max.y <= ry + 0.04) continue;
     if (camWorld.x < b.min.x - Rr || camWorld.x > b.max.x + Rr || camWorld.z < b.min.z - Rr || camWorld.z > b.max.z + Rr) continue;
+    if (b.min.y > ry + 0.1 && camWorld.y < b.min.y - 0.02) continue; // low enough to crawl under it
+    if (b.min.y > ry + 0.1) hint('crawl', 'Crawl under!', renderer.xr.isPresenting ? 'Get down low on your hands and knees to fit under Dad\'s bed' : 'Hold C to crouch down and crawl under');
     if (s.step && b.max.y - ry < 0.68) { if (camWorld.x > b.min.x && camWorld.x < b.max.x && camWorld.z > b.min.z && camWorld.z < b.max.z) { rig.position.y = b.max.y; fallV = 0; sfx.pad(); hint('hop', 'Hop!', 'Walk onto low things like beds and sofas and you hop right up'); } continue; }
     const dl = camWorld.x - (b.min.x - Rr), dr = b.max.x + Rr - camWorld.x, db = camWorld.z - (b.min.z - Rr), df = b.max.z + Rr - camWorld.z, m = Math.min(dl, dr, db, df);
     if (m === dl) { rig.position.x -= dl; camWorld.x -= dl; } else if (m === dr) { rig.position.x += dr; camWorld.x += dr; } else if (m === db) { rig.position.z -= db; camWorld.z -= db; } else { rig.position.z += df; camWorld.z += df; }
@@ -2423,7 +2432,7 @@ let cookT = 0; const steam = [];
 const stoveHit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.06, 0.66), invis); stoveHit.position.set(10.22, 0.93, 4.42); apt.add(stoveHit);
 pickable(stoveHit, () => { if (panFood.visible) { panFood.visible = false; sfx.purr(); gain(0, 6, 'Yum! Alice cooked a tuna steak! +6 XP'); return; } if (cookT > 0) { say('Sizzle sizzle... almost ready!'); return; } cookT = 3.5; say('Alice is cooking! Sizzle sizzle...'); });
 pickable(panFood, () => { panFood.visible = false; sfx.purr(); gain(0, 6, 'Yum! Alice cooked a tuna steak! +6 XP'); });
-const TREATS = [[8.1, 2.06, 5.82], [11.95, 0.06, 3.15], [9.3, 0.06, 1.15], [8.48, 1.84, 3.0], [1.7, 0.64, 3.72], [8.45, 0.06, 9.3], [0.62, 1.0, 4.55], [1.6, 0.06, 7.3]];
+const TREATS = [[2.75, 0.06, 2.7], [8.1, 2.06, 5.82], [11.95, 0.06, 3.15], [9.3, 0.06, 1.15], [8.48, 1.84, 3.0], [1.7, 0.64, 3.72], [8.45, 0.06, 9.3], [0.62, 1.0, 4.55], [1.6, 0.06, 7.3]];
 const treats = TREATS.map(([x, y, z]) => { const g = new THREE.Group(); g.position.set(x, y, z); apt.add(g); g.add(at(box(0.12, 0.15, 0.05, M(0x7ad3ff, 0.5)), 0, 0.075, 0)); g.add(at(box(0.06, 0.03, 0.055, M(0xff9a3d, 0.5)), 0, 0.08, 0)); const sp = makeSparkle(10, 0.12, 0.04); sp.position.y = 0.1; g.add(sp);
   pickable(g, () => { if (!g.visible) return; g.visible = false; const n = treats.filter(t => !t.visible).length; gain(3, 2, 'Hidden treat! ' + n + ' of ' + TREATS.length + ' found +3'); if (n === TREATS.length) { gain(10, 10, 'You found ALL the hidden treats! +10'); setTimeout(() => treats.forEach(t => t.visible = true), 120000); } }); return g; });
 function aptActivitiesTick(dt, t) {
@@ -2600,10 +2609,60 @@ function giantTick(dt) { R3.potionCd -= dt; if (R3.potionCd <= 0) potion.userDat
 
 function round3Tick(dt, t) {
   R3.hintCd -= dt;
-  solidTick(); climbHelpTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
+  solidTick(); climbHelpTick(dt); climbTick(dt); liftTick(dt); aptActivitiesTick(dt, t); theaterTick(dt, t); shadowTick(dt, t); yarnTick(dt); giantTick(dt);
   if ((R3.scrT = (R3.scrT || 0) - dt) < 0) { R3.scrT = 1 / 15; screenTick(t); }
 }
 window.__r3 = { solids, travelTo: n => travelTo(travelSpots().find(s => s[0] === n)), setShow, giant: () => { R3.giantT = 5; }, feed: () => apt.userData.bowls[0].userData.pick?.(), lift: () => lift.position.y, pawLows, R3 };
+
+// ---------- wall climbing: pounce onto a wall or any tall side of something, then climb up it like a cat ----------
+let climb = null, wallAim = null, climbCheckT = 0;
+const wallMarker = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.21, 28), new THREE.MeshBasicMaterial({ color: 0x7ad3ff, side: THREE.DoubleSide, depthTest: false, transparent: true }));
+wallMarker.renderOrder = 5; wallMarker.visible = false; scene.add(wallMarker);
+const climbRay = new THREE.Raycaster(), climbTargets = () => blockers.concat(climbables);
+function wallFromHit(h) {
+  if (!h || !h.face || h.distance > 3.5 || teleportables.includes(h.object)) return null;
+  const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (Math.abs(n.y) > 0.3) return null; n.y = 0; n.normalize();
+  const top = new THREE.Box3().setFromObject(h.object).max.y; if (top - rig.position.y < 0.5) return null;
+  return { p: h.point.clone(), n, obj: h.object, top };
+}
+function aimWall(h) { wallAim = wallFromHit(h); wallMarker.visible = !!wallAim; if (wallAim) { wallMarker.position.copy(wallAim.p).addScaledVector(wallAim.n, 0.03); wallMarker.lookAt(tmpV.copy(wallMarker.position).add(wallAim.n)); } }
+function startClimb(w) {
+  camera.getWorldPosition(camWorld); const eye = camWorld.y - rig.position.y;
+  rig.position.x += w.p.x + w.n.x * 0.3 - camWorld.x; rig.position.z += w.p.z + w.n.z * 0.3 - camWorld.z;
+  rig.position.y = Math.max(0, Math.min(w.p.y - eye * 0.6, w.top - eye - 0.05)); fallV = 0; walkVel.set(0, 0, 0);
+  climb = { n: w.n, obj: w.obj, top: w.top }; wallAim = null; wallMarker.visible = false; sfx.meow(1.6);
+  hint('climb', 'Climbing!', renderer.xr.isPresenting ? 'Reach up and pull down with your paws, or push the LEFT stick up, to climb. Pull the RIGHT stick back to let go.' : 'W climbs up, S climbs down, A and D slide sideways, Space lets go');
+  climbMove(0, 0);
+}
+function climbMove(dy, side) {
+  if (!climb) return; camera.getWorldPosition(camWorld); const eye = camWorld.y - rig.position.y, n = climb.n;
+  if (side) { const tx = -n.z * side, tz = n.x * side; camWorld.x += tx; camWorld.z += tz;
+    climbRay.set(camWorld, tmpV.set(-n.x, 0, -n.z)); climbRay.far = 0.7; const h = climbRay.intersectObjects(climbTargets(), false)[0];
+    if (h) { rig.position.x += tx; rig.position.z += tz; climb.obj = h.object; climb.top = new THREE.Box3().setFromObject(h.object).max.y; } else { camWorld.x -= tx; camWorld.z -= tz; } }
+  rig.position.y += dy;
+  if (rig.position.y <= 0 && dy < 0) { rig.position.y = 0; letGo(); return; }
+  if (rig.position.y + eye >= climb.top - 0.04) { // her head is at the top: climb over onto it if there's somewhere to stand
+    downRay.ray.origin.set(camWorld.x - n.x * 0.5, climb.top + 0.4, camWorld.z - n.z * 0.5); downRay.far = 0.6;
+    const h = downRay.intersectObjects(climbables, false)[0];
+    if (h && Math.abs(h.point.y - climb.top) < 0.15) { rig.position.x -= n.x * 0.5; rig.position.z -= n.z * 0.5; rig.position.y = h.point.y; climb = null; fallV = 0; sfx.pad(); sfx.meow(1.4); qAdd('climb'); toast('You climbed to the top!', ''); return; }
+    rig.position.y = Math.max(0, climb.top - eye - 0.04);
+    if (!climb.capped) { climb.capped = true; hint('wallTop', 'All the way up!', renderer.xr.isPresenting ? 'This one goes up to the ceiling. Pull the right stick back to drop down.' : 'This one goes up to the ceiling. Space drops you down.'); }
+  }
+}
+function letGo() { if (!climb) return; rig.position.x += climb.n.x * 0.15; rig.position.z += climb.n.z * 0.15; climb = null; fallV = 0; sfx.pad(); }
+function climbTick(dt) {
+  if (!renderer.xr.isPresenting && typeof keys !== 'undefined') camera.position.y += ((keys.KeyC ? 0.6 : 1.25) - camera.position.y) * Math.min(1, dt * 10); // C to crouch on a computer
+  if (!climb) return; walkVel.set(0, 0, 0);
+  if ((climbCheckT -= dt) > 0) return; climbCheckT = 0.25; // still on the wall? (a door can open, a world can change)
+  camera.getWorldPosition(camWorld); climbRay.set(camWorld, tmpV.set(-climb.n.x, 0, -climb.n.z)); climbRay.far = 0.8;
+  if (!climb.obj.visible || !climbRay.intersectObjects(climbTargets(), false)[0]) { climbRay.ray.origin.y = rig.position.y + 0.1; if (!climbRay.intersectObjects(climbTargets(), false)[0]) letGo(); }
+}
+{ const orig = pawStep; pawStep = function (s) { if (!climb) return orig(s); s.lowY = 9; climbMove(0.22, 0); sfx.pad(); s.src?.gamepad?.hapticActuators?.[0]?.pulse?.(0.3, 40); }; }
+{ const orig = teleportTo; teleportTo = function (p, up) { climb = null; return orig(p, up); }; }
+addEventListener('keydown', e => { if (renderer.xr.isPresenting) return;
+  if (e.code === 'Space' && climb) letGo();
+  if (e.code === 'KeyF' && !climb) { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); raycaster.far = 40; const w = wallFromHit(raycaster.intersectObjects([...teleportables, ...climbables, ...blockers], false)[0]); if (w) startClimb(w); } });
+window.__climb = { state: () => climb && { top: +climb.top.toFixed(2) }, y: () => rig.position.y, wall: () => { raycaster.setFromCamera(new THREE.Vector2(0, 0), camera); raycaster.far = 40; const w = wallFromHit(raycaster.intersectObjects([...teleportables, ...climbables, ...blockers], false)[0]); if (w) startClimb(w); return !!w; }, move: (dy, side) => climbMove(dy, side || 0), letGo, step: () => { if (climb) pawStep({}); } };
 
 // ---------- desktop controls ----------
 const keys = {}; let yaw = 0, pitch = -0.1, drag = null, mouse = new THREE.Vector2();
@@ -2667,7 +2726,7 @@ renderer.setAnimationLoop(() => {
     let mx = 0, mz = 0;
     if (keys.KeyW || keys.ArrowUp) { mx += fwd.x * sp; mz += fwd.z * sp; } if (keys.KeyS || keys.ArrowDown) { mx -= fwd.x * sp; mz -= fwd.z * sp; }
     if (keys.KeyD || keys.ArrowRight) { mx += right.x * sp; mz += right.z * sp; } if (keys.KeyA || keys.ArrowLeft) { mx -= right.x * sp; mz -= right.z * sp; }
-    moveWithCollision(mx, mz);
+    if (climb) { climbMove(((keys.KeyW || keys.ArrowUp) ? 1.2 : 0) * dt - ((keys.KeyS || keys.ArrowDown) ? 1.2 : 0) * dt, ((keys.KeyD || keys.ArrowRight) ? 0.9 : 0) * dt - ((keys.KeyA || keys.ArrowLeft) ? 0.9 : 0) * dt); } else moveWithCollision(mx, mz);
     if (mode === 'build' || mode === 'recycle') { raycaster.setFromCamera(mouse, camera); raycaster.far = 40; showAim(hitTest(raycaster)); }
   } else {
     let aimShown = false;
@@ -2688,11 +2747,13 @@ renderer.setAnimationLoop(() => {
       if (s.src.handedness === 'right') {
         if (S.turn === 'snap') { if (Math.abs(ax) > 0.7 && !s.turned) { snapTurn(Math.sign(ax)); s.turned = true; } if (Math.abs(ax) < 0.3) s.turned = false; }
         else if (Math.abs(ax) > 0.2) turnBy(-Math.sign(ax) * (Math.abs(ax) - 0.2) / 0.8 * 2.2 * dt); // hold the right stick to turn smoothly
-        if (ay < -0.6) { s.aiming = true; const th = rayFrom(s.c).intersectObjects([...teleportables, ...climbables, ...blockers], false)[0]; const onTop = !!(th && climbables.includes(th.object) && th.face && th.face.normal.clone().transformDirection(th.object.matrixWorld).y > 0.6); tpMarker.visible = !!(th && (teleportables.includes(th.object) || onTop)); tpMarker.userData.up = onTop; if (tpMarker.visible) tpMarker.position.copy(th.point).setY(th.point.y + 0.03); }
-        else if (s.aiming) { s.aiming = false; if (tpMarker.visible) { teleportTo(tpMarker.position, tpMarker.userData.up); sfx.meow(1.5); } tpMarker.visible = false; }
+        if (ay < -0.6) { s.aiming = true; const th = rayFrom(s.c).intersectObjects([...teleportables, ...climbables, ...blockers], false)[0]; const onTop = !!(th && climbables.includes(th.object) && th.face && th.face.normal.clone().transformDirection(th.object.matrixWorld).y > 0.6); tpMarker.visible = !!(th && (teleportables.includes(th.object) || onTop)); tpMarker.userData.up = onTop; if (tpMarker.visible) tpMarker.position.copy(th.point).setY(th.point.y + 0.03); aimWall(tpMarker.visible ? null : th); }
+        else if (s.aiming) { s.aiming = false; if (tpMarker.visible) { teleportTo(tpMarker.position, tpMarker.userData.up); sfx.meow(1.5); } else if (wallAim) startClimb(wallAim); tpMarker.visible = false; aimWall(null); }
+        if (climb && ay > 0.6) letGo();
         if ((mode === 'build' || mode === 'recycle') && !aimShown) { showAim(h); aimShown = true; }
       } else {
-        if (S.walk !== 'paws' && (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15)) { const f = headForward(); right.set(-f.z, 0, f.x); moveWithCollision((f.x * -ay + right.x * ax) * 1.4 * dt, (f.z * -ay + right.z * ax) * 1.4 * dt);
+        if (climb) { if (Math.abs(ax) > 0.2 || Math.abs(ay) > 0.2) climbMove(-ay * 1.2 * dt, ax * 0.9 * dt); }
+        else if (S.walk !== 'paws' && (Math.abs(ax) > 0.15 || Math.abs(ay) > 0.15)) { const f = headForward(); right.set(-f.z, 0, f.x); moveWithCollision((f.x * -ay + right.x * ax) * 1.4 * dt, (f.z * -ay + right.z * ax) * 1.4 * dt);
           // running on a diagonal slowly turns her to face the way she's going (not when backing up)
           const mag = Math.hypot(ax, ay), ang = Math.atan2(ax, -ay); if (S.turn === 'steer' && mag > 0.35 && Math.abs(ang) > 0.2 && Math.abs(ang) < 2.0) turnBy(-ang * 1.3 * Math.min(1, mag) * dt); }
         if ((mode === 'build' || mode === 'recycle') && !aimShown) showAim(h);
